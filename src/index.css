@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-app-bg: #F3F4FA;
+  --color-ink: #23213D;
+  --color-muted: #6E6D86;
+  --color-brand: #846EDE;
+  --color-brand-dark: #6D58C8;
+  --color-brand-light: #AA97F3;
+  --color-coral: #F8846D;
+  --color-coral-dark: #EE6E55;
+
+  --shadow-soft: 0 10px 30px -5px rgba(124, 100, 223, 0.08), 0 4px 12px -2px rgba(35, 33, 61, 0.03);
+  --shadow-sidebar: 0 20px 45px -10px rgba(132, 110, 222, 0.38);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-app-bg);
+    color: var(--color-ink);
+    accent-color: var(--color-brand);
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: var(--color-app-bg);
+    color: var(--color-ink);
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+}
+
+.sidebar-gradient {
+  background: linear-gradient(180deg, #AA97F3 0%, #846EDE 100%);
+}
+
+.hero-gradient {
+  background: linear-gradient(135deg, rgba(170, 151, 243, 0.95) 0%, rgba(132, 110, 222, 0.97) 100%);
+}
+
+.glass-box {
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+}
+
+.soft-card {
+  background: #FFFFFF;
+  border-radius: 24px;
+  box-shadow: var(--shadow-soft);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+}
+
+.nav-btn.active {
+  background: #FFFFFF;
+  color: #6D58C8;
+  box-shadow: 0 8px 20px -4px rgba(55, 39, 128, 0.18);
+  font-weight: 700;
+}
+
+.nav-btn:not(.active) {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.nav-btn:not(.active):hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+}
+
+.fade-in {
+  animation: fadeIn 0.24s ease-out forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D7D2EE;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #B8AEE3;
+}
+
+/* Native <dialog> reset & animation */
+dialog.app-dialog {
+  padding: 0;
+  border: none;
+  background: transparent;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  overflow: visible;
+}
+
+dialog.app-dialog::backdrop {
+  background: rgba(35, 33, 61, 0.38);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  #mainWrapper {
+    margin-left: 0 !important;
+    padding: 0 !important;
+  }
+
+  .soft-card {
+    box-shadow: none !important;
+    border: 1px solid #E2E8F0 !important;
+  }
+
+  .print-modal-wrapper {
+    position: static !important;
+    background: #FFFFFF !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+  }
+
+  .print-modal-card {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    border-radius: 0 !important;
+  }
+}

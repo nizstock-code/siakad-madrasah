@@ -1,0 +1,82 @@
+import { z } from 'zod';
+
+export const siswaSchema = z.object({
+  nis: z.string().trim().min(1, 'NIS wajib diisi').max(30),
+  nisn: z.string().trim().max(20).optional().or(z.literal('')),
+  nama: z.string().trim().min(2, 'Nama minimal 2 karakter').max(120),
+  jk: z.enum(['L', 'P']),
+  kelas_id: z.number().int().positive('Pilih kelas terlebih dahulu').nullable(),
+  no_hp: z.string().trim().max(25).optional().or(z.literal('')),
+  status: z.enum(['Aktif', 'Lulus', 'Pindah', 'Nonaktif']),
+});
+
+export const guruSchema = z.object({
+  nip: z.string().trim().max(30).optional().or(z.literal('')),
+  nama: z.string().trim().min(2, 'Nama guru wajib diisi').max(120),
+  mapel: z.string().trim().min(2, 'Mata pelajaran wajib diisi').max(80),
+  jabatan: z.string().trim().min(1).max(80),
+  no_hp: z.string().trim().max(25).optional().or(z.literal('')),
+  status: z.enum(['Aktif', 'Cuti', 'Pensiun', 'Nonaktif']),
+});
+
+export const kelasSchema = z.object({
+  nama_kelas: z.string().trim().min(2, 'Nama kelas wajib diisi').max(40),
+  tingkat: z.enum(['X', 'XI', 'XII']),
+  jurusan: z.enum(['IPA', 'IPS', 'Keagamaan']),
+  wali_kelas: z.string().trim().max(120),
+  kapasitas: z.number().int().min(1, 'Minimal 1 siswa').max(60, 'Maksimal 60 siswa'),
+});
+
+export const jadwalSchema = z.object({
+  hari: z.enum(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']),
+  jam: z.string().trim().min(3, 'Jam pelajaran wajib diisi').max(40),
+  kelas_id: z.number().int().positive('Pilih kelas'),
+  mapel: z.string().trim().min(2, 'Mata pelajaran wajib diisi').max(80),
+  guru_nama: z.string().trim().min(2, 'Nama guru wajib diisi').max(120),
+  ruang: z.string().trim().max(40),
+});
+
+export const nilaiSchema = z.object({
+  siswa_id: z.number().int().positive('Pilih siswa'),
+  mapel: z.string().trim().min(2, 'Pilih mata pelajaran'),
+  semester: z.enum(['Ganjil', 'Genap']),
+  tugas: z.number().min(0).max(100),
+  uts: z.number().min(0).max(100),
+  uas: z.number().min(0).max(100),
+  catatan_wali: z.string().trim().max(300),
+});
+
+export const kesiswaanSchema = z.object({
+  siswa_id: z.number().int().positive('Pilih siswa'),
+  jenis: z.enum(['Prestasi', 'Pelanggaran']),
+  kategori: z.string().trim().min(2),
+  poin: z.number().int().min(1, 'Poin minimal 1').max(500),
+  tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal tidak valid'),
+  keterangan: z.string().trim().min(3, 'Keterangan wajib diisi').max(400),
+});
+
+export const pengumumanSchema = z.object({
+  judul: z.string().trim().min(3, 'Judul minimal 3 karakter').max(150),
+  kategori: z.enum(['Akademik', 'Ujian', 'Rapat', 'Libur', 'Umum']),
+  isi: z.string().trim().min(5, 'Isi pengumuman wajib diisi').max(2000),
+  tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal tidak valid'),
+});
+
+export const pengaturanSchema = z.object({
+  nama_madrasah: z.string().trim().min(3, 'Nama madrasah wajib diisi').max(120),
+  nsm: z.string().trim().max(30),
+  tahun_ajaran: z.string().trim().regex(/^\d{4}\/\d{4}$/, 'Gunakan format YYYY/YYYY (contoh: 2026/2027)'),
+  semester_aktif: z.enum(['Ganjil', 'Genap']),
+  nama_kepala: z.string().trim().min(2, 'Nama kepala madrasah wajib diisi').max(120),
+  nip_kepala: z.string().trim().max(35),
+  alamat: z.string().trim().max(250),
+});
+
+export const penggunaUpdateSchema = z.object({
+  nama: z.string().trim().min(2, 'Nama minimal 2 karakter').max(120),
+  username: z.string().trim().max(50).optional().or(z.literal('')),
+  role: z.enum(['admin', 'kepsek', 'waka_kurikulum', 'waka_kesiswaan', 'wali_kelas', 'guru']),
+  kelas_binaan: z.string().trim().max(40),
+  mapel_ampu: z.string().trim().max(80),
+  is_active: z.boolean(),
+});
