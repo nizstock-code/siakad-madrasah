@@ -23,6 +23,41 @@ export function formatTanggalIndo(iso: string | null | undefined): string {
   return `${day} ${bulan[monthIdx]} ${parts[0]}`;
 }
 
+/** Mengembalikan nama hari Indonesia (Senin-Sabtu) dari tanggal ISO WIB. Minggu mengembalikan null. */
+export function getHariFromISO(iso: string): 'Senin' | 'Selasa' | 'Rabu' | 'Kamis' | 'Jumat' | 'Sabtu' | null {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00+07:00`);
+  const map: Record<number, 'Senin' | 'Selasa' | 'Rabu' | 'Kamis' | 'Jumat' | 'Sabtu'> = {
+    1: 'Senin',
+    2: 'Selasa',
+    3: 'Rabu',
+    4: 'Kamis',
+    5: 'Jumat',
+    6: 'Sabtu',
+  };
+  return map[d.getDay()] ?? null;
+}
+
+/** Membandingkan apakah dua rentang jam pelajaran (contoh "07.00 - 08.30") saling bertumpuk. */
+export function isJamOverlap(a: string, b: string): boolean {
+  const parse = (raw: string): [number, number] | null => {
+    const matches = raw.replace(/:/g, '.').match(/(\d{1,2})\.(\d{2})/g);
+    if (!matches || matches.length < 2) return null;
+    const toMin = (t: string) => {
+      const [h, m] = t.split('.').map(Number);
+      return h * 60 + m;
+    };
+    const start = toMin(matches[0]);
+    const end = toMin(matches[1]);
+    return end > start ? [start, end] : null;
+  };
+  const ra = parse(a);
+  const rb = parse(b);
+  if (!ra || !rb) {
+    return a.trim().toLowerCase() === b.trim().toLowerCase();
+  }
+  return ra[0] < rb[1] && rb[0] < ra[1];
+}
+
 export function calcNilaiAkhir(tugas: number, uts: number, uas: number): number {
   const t = Number(tugas) || 0;
   const u1 = Number(uts) || 0;

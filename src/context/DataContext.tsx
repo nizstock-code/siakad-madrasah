@@ -7,22 +7,29 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { DEFAULT_PENGATURAN } from '../lib/constants';
-import { getTodayISO } from '../lib/format';
+import { DEFAULT_PENGATURAN, getPrimaryRole, normalizeRoles } from '../lib/constants';
+import { loadDemoData, saveDemoData } from '../lib/demoStore';
+import { calcNilaiAkhir, getTodayISO } from '../lib/format';
 import { requireSupabase, supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 import type {
   AcademicDataState,
   DomainTable,
+  Guru,
   Kelas,
   Pengaturan,
+  Pengguna,
+  RoleKey,
   Siswa,
 } from '../types/database';
 
 interface AbsensiStats {
   pct: number;
   hadir: number;
+  sakit: number;
+  izin: number;
+  alpha: number;
   nonHadir: number;
   totalRec: number;
 }
@@ -35,10 +42,19 @@ interface DataContextValue {
   waliKelasId: number | null;
   scopedSiswa: Siswa[];
   refreshAll: () => Promise<void>;
-  insertRow: <T extends Record<string, unknown>>(table: Exclude<DomainTable, 'pengaturan'>, payload: T) => Promise<void>;
-  updateRow: <T extends Record<string, unknown>>(table: Exclude<DomainTable, 'pengaturan'>, id: number | string, payload: T) => Promise<void>;
+  insertRow: <T extends Record<string, unknown>>(
+    table: Exclude<DomainTable, 'pengaturan'>,
+    payload: T
+  ) => Promise<void>;
+  updateRow: <T extends Record<string, unknown>>(
+    table: Exclude<DomainTable, 'pengaturan'>,
+    id: number | string,
+    payload: T
+  ) => Promise<void>;
   deleteRow: (table: Exclude<DomainTable, 'pengaturan'>, id: number | string) => Promise<void>;
-  savePengaturan: (payload: Omit<Pengaturan, 'id' | 'created_at' | 'updated_at'>) => Promise<void>;
+  savePengaturan: (
+    payload: Omit<Pengaturan, 'id' | 'created_at' | 'updated_at'>
+  ) => Promise<void>;
   upsertAbsensiBatch: (
     rows: Array<{
       tanggal: string;
@@ -48,8 +64,18 @@ interface DataContextValue {
       keterangan: string;
     }>
   ) => Promise<void>;
+  upsertAbsensiGuruBatch: (
+    rows: Array<{
+      tanggal: string;
+      guru_id: number;
+      jam_masuk: string;
+      status: string;
+      keterangan: string;
+    }>
+  ) => Promise<void>;
   getKelasById: (id: number | null | undefined) => Kelas | null;
   getSiswaById: (id: number | null | undefined) => Siswa | null;
+  getGuruById: (id: number | null | undefined) => Guru | null;
   getSiswaAvgNilai: (siswaId: number) => string | null;
   getAbsensiStats: (siswaList: Siswa[], dateISO?: string) => AbsensiStats;
 }
@@ -62,6 +88,8 @@ const INITIAL_DATA: AcademicDataState = {
   siswa: [],
   jadwal: [],
   absensi: [],
+  jurnal_mengajar: [],
+  absensi_guru: [],
   nilai: [],
   kesiswaan: [],
   pengumuman: [],
@@ -69,8 +97,33 @@ const INITIAL_DATA: AcademicDataState = {
 
 const DataContext = createContext<DataContextValue | null>(null);
 
+function normalizePenggunaList(rows: unknown[]): Pengguna[] {
+  return rows.map((raw) => {
+    const r = raw as Record<string, unknown>;
+    const roles = normalizeRoles(
+      Array.isArray(r.roles) ? (r.roles as RoleKey[]) : null,
+      (r.role as RoleKey) ?? 'guru'
+    );
+    return {
+      ...(r as unknown as Pengguna),
+      roles,
+      role: getPrimaryRole(roles),
+      guru_id: typeof r.guru_id === 'number' ? r.guru_id : r.guru_id ? Number(r.guru_id) : null,
+    };
+  });
+}
+
+function nextId(rows: Array<{ id?: number | string }>): number {
+  let max = 0;
+  rows.forEach((r) => {
+    const n = Number(r.id);
+    if (!Number.isNaN(n) && n > max) max = n;
+  });
+  return max + 1;
+}
+
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { profile, authUser } = useAuth();
+  const { profile, authUser, effectiveRoles, isDemoMode, refreshProfile } = useAuth();
   const { showToast } = useToast();
   const [data, setData] = useState<AcademicDataState>(INITIAL_DATA);
   const [isFetching, setIsFetching] = useState(false);
@@ -79,7 +132,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const todayISO = useMemo(() => getTodayISO(), []);
 
   const refreshAll = useCallback(async () => {
-    if (!supabase || !profile) return;
+    if (!profile) return;
+
+    if (isDemoMode) {
+      setData(loadDemoData());
+      setLastError(null);
+      return;
+    }
+
+    if (!supabase) return;
     setIsFetching(true);
     setLastError(null);
     try {
@@ -89,6 +150,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         guruRes,
         jadwalRes,
         absensiRes,
+        jurnalRes,
+        absensiGuruRes,
         nilaiRes,
         pengumumanRes,
         kesiswaanRes,
@@ -100,6 +163,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         supabase.from('guru').select('*').order('nama', { ascending: true }),
         supabase.from('jadwal').select('*').order('id', { ascending: true }),
         supabase.from('absensi').select('*').order('tanggal', { ascending: false }).limit(2000),
+        supabase.from('jurnal_mengajar').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }).limit(500),
+        supabase.from('absensi_guru').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }).limit(1000),
         supabase.from('nilai').select('*').order('id', { ascending: true }),
         supabase.from('pengumuman').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }),
         supabase.from('kesiswaan').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }),
@@ -113,6 +178,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (guruRes.error) errors.push(`guru: ${guruRes.error.message}`);
       if (jadwalRes.error) errors.push(`jadwal: ${jadwalRes.error.message}`);
       if (absensiRes.error) errors.push(`absensi: ${absensiRes.error.message}`);
+      if (jurnalRes.error) errors.push(`jurnal_mengajar: ${jurnalRes.error.message}`);
+      if (absensiGuruRes.error) errors.push(`absensi_guru: ${absensiGuruRes.error.message}`);
       if (nilaiRes.error) errors.push(`nilai: ${nilaiRes.error.message}`);
       if (pengumumanRes.error) errors.push(`pengumuman: ${pengumumanRes.error.message}`);
       if (kesiswaanRes.error) errors.push(`kesiswaan: ${kesiswaanRes.error.message}`);
@@ -125,11 +192,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
         guru: (guruRes.data ?? []) as AcademicDataState['guru'],
         jadwal: (jadwalRes.data ?? []) as AcademicDataState['jadwal'],
         absensi: (absensiRes.data ?? []) as AcademicDataState['absensi'],
+        jurnal_mengajar: (jurnalRes.data ?? []) as AcademicDataState['jurnal_mengajar'],
+        absensi_guru: (absensiGuruRes.data ?? []) as AcademicDataState['absensi_guru'],
         nilai: (nilaiRes.data ?? []) as AcademicDataState['nilai'],
         pengumuman: (pengumumanRes.data ?? []) as AcademicDataState['pengumuman'],
         kesiswaan: (kesiswaanRes.data ?? []) as AcademicDataState['kesiswaan'],
         pengaturan: (pengaturanRes.data as Pengaturan | null) ?? DEFAULT_PENGATURAN,
-        pengguna: (penggunaRes.data ?? []) as AcademicDataState['pengguna'],
+        pengguna: normalizePenggunaList(penggunaRes.data ?? []),
       });
 
       if (errors.length > 0) {
@@ -144,7 +213,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsFetching(false);
     }
-  }, [profile, showToast]);
+  }, [profile, isDemoMode, showToast]);
 
   useEffect(() => {
     if (profile) {
@@ -155,15 +224,49 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [profile, refreshAll]);
 
+  const mutateDemo = useCallback(
+    (updater: (prev: AcademicDataState) => AcademicDataState) => {
+      setData((prev) => {
+        const next = updater(prev);
+        saveDemoData(next);
+        return next;
+      });
+    },
+    []
+  );
+
   const insertRow = useCallback(
     async <T extends Record<string, unknown>>(
       table: Exclude<DomainTable, 'pengaturan'>,
       payload: T
     ) => {
-      const client = requireSupabase();
       const clean: Record<string, unknown> = { ...payload };
-      if (table === 'nilai') delete clean.nilai_akhir;
-      if (['absensi', 'nilai', 'kesiswaan', 'pengumuman'].includes(table) && authUser?.id) {
+      if (table === 'nilai') {
+        delete clean.nilai_akhir;
+      }
+
+      if (isDemoMode) {
+        mutateDemo((prev) => {
+          const list = [...(prev[table] as unknown as Array<Record<string, unknown>>)];
+          const row: Record<string, unknown> = { ...clean, id: nextId(list as Array<{ id: number }>) };
+          if (table === 'nilai') {
+            row.nilai_akhir = calcNilaiAkhir(Number(row.tugas), Number(row.uts), Number(row.uas));
+          }
+          if (table === 'kelas' || table === 'guru' || table === 'siswa') {
+            row.is_active = row.is_active ?? true;
+          }
+          return { ...prev, [table]: [row, ...list] };
+        });
+        return;
+      }
+
+      const client = requireSupabase();
+      if (
+        ['absensi', 'jurnal_mengajar', 'absensi_guru', 'nilai', 'kesiswaan', 'pengumuman'].includes(
+          table
+        ) &&
+        authUser?.id
+      ) {
         clean.created_by = authUser.id;
       }
       setIsFetching(true);
@@ -175,7 +278,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setIsFetching(false);
       }
     },
-    [authUser?.id, refreshAll]
+    [isDemoMode, mutateDemo, authUser?.id, refreshAll]
   );
 
   const updateRow = useCallback(
@@ -184,23 +287,64 @@ export function DataProvider({ children }: { children: ReactNode }) {
       id: number | string,
       payload: T
     ) => {
-      const client = requireSupabase();
       const clean: Record<string, unknown> = { ...payload };
       if (table === 'nilai') delete clean.nilai_akhir;
+      if (table === 'pengguna' && Array.isArray(clean.roles)) {
+        const normalized = normalizeRoles(clean.roles as RoleKey[], null);
+        clean.roles = normalized;
+        clean.role = getPrimaryRole(normalized);
+      }
+
+      if (isDemoMode) {
+        mutateDemo((prev) => {
+          const list = (prev[table] as unknown as Array<Record<string, unknown>>).map((item) => {
+            if (String(item.id) !== String(id)) return item;
+            const merged = { ...item, ...clean };
+            if (table === 'nilai') {
+              merged.nilai_akhir = calcNilaiAkhir(
+                Number(merged.tugas),
+                Number(merged.uts),
+                Number(merged.uas)
+              );
+            }
+            return merged;
+          });
+          return { ...prev, [table]: list };
+        });
+        if (table === 'pengguna' && profile && String(id) === String(profile.id)) {
+          await refreshProfile();
+        }
+        return;
+      }
+
+      const client = requireSupabase();
       setIsFetching(true);
       try {
         const { error } = await client.from(table).update(clean).eq('id', id);
         if (error) throw error;
         await refreshAll();
+        if (table === 'pengguna' && profile && String(id) === String(profile.id)) {
+          await refreshProfile();
+        }
       } finally {
         setIsFetching(false);
       }
     },
-    [refreshAll]
+    [isDemoMode, mutateDemo, profile, refreshAll, refreshProfile]
   );
 
   const deleteRow = useCallback(
     async (table: Exclude<DomainTable, 'pengaturan'>, id: number | string) => {
+      if (isDemoMode) {
+        mutateDemo((prev) => ({
+          ...prev,
+          [table]: (prev[table] as Array<{ id: number | string }>).filter(
+            (item) => String(item.id) !== String(id)
+          ),
+        }));
+        return;
+      }
+
       const client = requireSupabase();
       setIsFetching(true);
       try {
@@ -211,11 +355,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setIsFetching(false);
       }
     },
-    [refreshAll]
+    [isDemoMode, mutateDemo, refreshAll]
   );
 
   const savePengaturan = useCallback(
     async (payload: Omit<Pengaturan, 'id' | 'created_at' | 'updated_at'>) => {
+      if (isDemoMode) {
+        mutateDemo((prev) => ({
+          ...prev,
+          pengaturan: { ...prev.pengaturan, ...payload, id: 1 },
+        }));
+        return;
+      }
+
       const client = requireSupabase();
       setIsFetching(true);
       try {
@@ -226,7 +378,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setIsFetching(false);
       }
     },
-    [refreshAll]
+    [isDemoMode, mutateDemo, refreshAll]
   );
 
   const upsertAbsensiBatch = useCallback(
@@ -240,6 +392,25 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }>
     ) => {
       if (rows.length === 0) return;
+
+      if (isDemoMode) {
+        mutateDemo((prev) => {
+          const nextAbs = [...prev.absensi];
+          rows.forEach((row) => {
+            const idx = nextAbs.findIndex(
+              (a) => String(a.tanggal).slice(0, 10) === row.tanggal && a.siswa_id === row.siswa_id
+            );
+            if (idx >= 0) {
+              nextAbs[idx] = { ...nextAbs[idx], ...row } as AcademicDataState['absensi'][number];
+            } else {
+              nextAbs.unshift({ id: nextId(nextAbs), ...row } as AcademicDataState['absensi'][number]);
+            }
+          });
+          return { ...prev, absensi: nextAbs };
+        });
+        return;
+      }
+
       const client = requireSupabase();
       setIsFetching(true);
       try {
@@ -256,23 +427,82 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setIsFetching(false);
       }
     },
-    [authUser?.id, refreshAll]
+    [isDemoMode, mutateDemo, authUser?.id, refreshAll]
   );
 
+  const upsertAbsensiGuruBatch = useCallback(
+    async (
+      rows: Array<{
+        tanggal: string;
+        guru_id: number;
+        jam_masuk: string;
+        status: string;
+        keterangan: string;
+      }>
+    ) => {
+      if (rows.length === 0) return;
+
+      if (isDemoMode) {
+        mutateDemo((prev) => {
+          const nextAbs = [...prev.absensi_guru];
+          rows.forEach((row) => {
+            const idx = nextAbs.findIndex(
+              (a) => String(a.tanggal).slice(0, 10) === row.tanggal && a.guru_id === row.guru_id
+            );
+            if (idx >= 0) {
+              nextAbs[idx] = {
+                ...nextAbs[idx],
+                ...row,
+              } as AcademicDataState['absensi_guru'][number];
+            } else {
+              nextAbs.unshift({
+                id: nextId(nextAbs),
+                ...row,
+              } as AcademicDataState['absensi_guru'][number]);
+            }
+          });
+          return { ...prev, absensi_guru: nextAbs };
+        });
+        return;
+      }
+
+      const client = requireSupabase();
+      setIsFetching(true);
+      try {
+        const enriched = rows.map((row) => ({
+          ...row,
+          created_by: authUser?.id ?? null,
+        }));
+        const { error } = await client
+          .from('absensi_guru')
+          .upsert(enriched, { onConflict: 'tanggal,guru_id' });
+        if (error) throw error;
+        await refreshAll();
+      } finally {
+        setIsFetching(false);
+      }
+    },
+    [isDemoMode, mutateDemo, authUser?.id, refreshAll]
+  );
+
+  const isOnlyWaliKelas =
+    effectiveRoles.includes('wali_kelas') &&
+    !effectiveRoles.some((r) => ['admin', 'kepsek', 'waka_kurikulum', 'waka_kesiswaan'].includes(r));
+
   const waliKelasId = useMemo(() => {
-    if (!profile || profile.role !== 'wali_kelas' || !profile.kelas_binaan) return null;
+    if (!profile || !effectiveRoles.includes('wali_kelas') || !profile.kelas_binaan) return null;
     const found = data.kelas.find(
       (k) => k.nama_kelas.toLowerCase().trim() === profile.kelas_binaan.toLowerCase().trim()
     );
     return found ? found.id : null;
-  }, [profile, data.kelas]);
+  }, [profile, effectiveRoles, data.kelas]);
 
   const scopedSiswa = useMemo(() => {
-    if (waliKelasId !== null) {
+    if (isOnlyWaliKelas && waliKelasId !== null) {
       return data.siswa.filter((s) => s.kelas_id === waliKelasId);
     }
     return data.siswa;
-  }, [data.siswa, waliKelasId]);
+  }, [data.siswa, isOnlyWaliKelas, waliKelasId]);
 
   const getKelasById = useCallback(
     (id: number | null | undefined) => {
@@ -288,6 +518,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
       return data.siswa.find((s) => s.id === id) ?? null;
     },
     [data.siswa]
+  );
+
+  const getGuruById = useCallback(
+    (id: number | null | undefined) => {
+      if (id === null || id === undefined) return null;
+      return data.guru.find((g) => g.id === id) ?? null;
+    },
+    [data.guru]
   );
 
   const getSiswaAvgNilai = useCallback(
@@ -307,9 +545,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
         (a) => String(a.tanggal).slice(0, 10) === dateISO && ids.has(a.siswa_id)
       );
       const hadir = records.filter((a) => a.status === 'Hadir').length;
-      const nonHadir = records.filter((a) => a.status !== 'Hadir').length;
+      const sakit = records.filter((a) => a.status === 'Sakit').length;
+      const izin = records.filter((a) => a.status === 'Izin').length;
+      const alpha = records.filter((a) => a.status === 'Alpha').length;
+      const nonHadir = sakit + izin + alpha;
       const pct = records.length ? Math.round((hadir / records.length) * 100) : 0;
-      return { pct, hadir, nonHadir, totalRec: records.length };
+      return { pct, hadir, sakit, izin, alpha, nonHadir, totalRec: records.length };
     },
     [data.absensi, todayISO]
   );
@@ -328,8 +569,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       deleteRow,
       savePengaturan,
       upsertAbsensiBatch,
+      upsertAbsensiGuruBatch,
       getKelasById,
       getSiswaById,
+      getGuruById,
       getSiswaAvgNilai,
       getAbsensiStats,
     }),
@@ -346,8 +589,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       deleteRow,
       savePengaturan,
       upsertAbsensiBatch,
+      upsertAbsensiGuruBatch,
       getKelasById,
       getSiswaById,
+      getGuruById,
       getSiswaAvgNilai,
       getAbsensiStats,
     ]

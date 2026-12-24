@@ -15,6 +15,8 @@ import { GuruPage } from './pages/GuruPage';
 import { KelasPage } from './pages/KelasPage';
 import { JadwalPage } from './pages/JadwalPage';
 import { AbsensiPage } from './pages/AbsensiPage';
+import { JurnalPage } from './pages/JurnalPage';
+import { AbsensiGuruPage } from './pages/AbsensiGuruPage';
 import { NilaiPage } from './pages/NilaiPage';
 import { KesiswaanPage } from './pages/KesiswaanPage';
 import { PengumumanPage } from './pages/PengumumanPage';
@@ -53,6 +55,10 @@ function AuthenticatedWorkspace() {
         return <JadwalPage />;
       case 'absensi':
         return <AbsensiPage />;
+      case 'jurnal':
+        return <JurnalPage />;
+      case 'absensi_guru':
+        return <AbsensiGuruPage />;
       case 'nilai':
         return <NilaiPage />;
       case 'kesiswaan':

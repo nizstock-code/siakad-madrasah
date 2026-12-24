@@ -13,6 +13,8 @@ export type MenuKey =
   | 'kelas'
   | 'jadwal'
   | 'absensi'
+  | 'jurnal'
+  | 'absensi_guru'
   | 'nilai'
   | 'kesiswaan'
   | 'pengumuman'
@@ -26,6 +28,8 @@ export type EditableModule =
   | 'kelas'
   | 'jadwal'
   | 'absensi'
+  | 'jurnal'
+  | 'absensi_guru'
   | 'nilai'
   | 'kesiswaan'
   | 'pengumuman'
@@ -40,6 +44,9 @@ export type StatusSiswa = 'Aktif' | 'Lulus' | 'Pindah' | 'Nonaktif';
 export type StatusGuru = 'Aktif' | 'Cuti' | 'Pensiun' | 'Nonaktif';
 export type Hari = 'Senin' | 'Selasa' | 'Rabu' | 'Kamis' | 'Jumat' | 'Sabtu';
 export type StatusAbsensi = 'Hadir' | 'Sakit' | 'Izin' | 'Alpha';
+export type StatusAbsensiGuru = 'Hadir' | 'Sakit' | 'Izin' | 'Dinas Luar' | 'Alpha';
+export type StatusJurnalGuru = 'Hadir' | 'Izin' | 'Sakit' | 'Tugas Luar' | 'Digantikan';
+export type StatusVerifikasi = 'Menunggu' | 'Terverifikasi' | 'Ditolak';
 export type JenisKesiswaan = 'Prestasi' | 'Pelanggaran';
 export type KategoriPengumuman = 'Akademik' | 'Ujian' | 'Rapat' | 'Libur' | 'Umum';
 
@@ -61,7 +68,9 @@ export interface Pengguna {
   username: string | null;
   email: string;
   nama: string;
-  role: RoleKey;
+  role: RoleKey; // Primary role (kept in sync with roles[])
+  roles: RoleKey[]; // Multi-role array (e.g. ['guru', 'waka_kurikulum'])
+  guru_id: number | null; // Optional FK to public.guru(id)
   kelas_binaan: string;
   mapel_ampu: string;
   is_active: boolean;
@@ -132,6 +141,36 @@ export interface Absensi {
   updated_at?: string;
 }
 
+export interface JurnalMengajar {
+  id: number;
+  tanggal: string;
+  jadwal_id: number | null;
+  guru_id: number | null;
+  guru_nama: string;
+  kelas_id: number;
+  mapel: string;
+  jam_ke: string;
+  materi: string;
+  catatan: string;
+  status_guru: StatusJurnalGuru;
+  siswa_tidak_hadir: string;
+  created_by?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AbsensiGuru {
+  id: number;
+  tanggal: string;
+  guru_id: number;
+  jam_masuk: string;
+  status: StatusAbsensiGuru;
+  keterangan: string;
+  created_by?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface Nilai {
   id: number;
   siswa_id: number;
@@ -155,6 +194,7 @@ export interface Kesiswaan {
   poin: number;
   tanggal: string;
   keterangan: string;
+  status_verifikasi: StatusVerifikasi;
   created_by?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -179,6 +219,8 @@ export interface AcademicDataState {
   siswa: Siswa[];
   jadwal: Jadwal[];
   absensi: Absensi[];
+  jurnal_mengajar: JurnalMengajar[];
+  absensi_guru: AbsensiGuru[];
   nilai: Nilai[];
   kesiswaan: Kesiswaan[];
   pengumuman: Pengumuman[];
@@ -192,6 +234,8 @@ export type DomainTable =
   | 'siswa'
   | 'jadwal'
   | 'absensi'
+  | 'jurnal_mengajar'
+  | 'absensi_guru'
   | 'nilai'
   | 'kesiswaan'
   | 'pengumuman';

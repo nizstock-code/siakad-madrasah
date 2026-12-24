@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+const ROLE_ENUM = z.enum([
+  'admin',
+  'kepsek',
+  'waka_kurikulum',
+  'waka_kesiswaan',
+  'wali_kelas',
+  'guru',
+]);
+
 export const siswaSchema = z.object({
   nis: z.string().trim().min(1, 'NIS wajib diisi').max(30),
   nisn: z.string().trim().max(20).optional().or(z.literal('')),
@@ -36,6 +45,20 @@ export const jadwalSchema = z.object({
   ruang: z.string().trim().max(40),
 });
 
+export const jurnalSchema = z.object({
+  tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal tidak valid'),
+  jadwal_id: z.number().int().positive().nullable(),
+  guru_id: z.number().int().positive().nullable(),
+  guru_nama: z.string().trim().min(2, 'Nama guru wajib diisi').max(120),
+  kelas_id: z.number().int().positive('Pilih kelas'),
+  mapel: z.string().trim().min(2, 'Mata pelajaran wajib diisi').max(80),
+  jam_ke: z.string().trim().min(1, 'Jam pelajaran wajib diisi').max(40),
+  materi: z.string().trim().min(3, 'Materi pokok minimal 3 karakter').max(500),
+  catatan: z.string().trim().max(500),
+  status_guru: z.enum(['Hadir', 'Izin', 'Sakit', 'Tugas Luar', 'Digantikan']),
+  siswa_tidak_hadir: z.string().trim().max(400),
+});
+
 export const nilaiSchema = z.object({
   siswa_id: z.number().int().positive('Pilih siswa'),
   mapel: z.string().trim().min(2, 'Pilih mata pelajaran'),
@@ -53,6 +76,7 @@ export const kesiswaanSchema = z.object({
   poin: z.number().int().min(1, 'Poin minimal 1').max(500),
   tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal tidak valid'),
   keterangan: z.string().trim().min(3, 'Keterangan wajib diisi').max(400),
+  status_verifikasi: z.enum(['Menunggu', 'Terverifikasi', 'Ditolak']).default('Terverifikasi'),
 });
 
 export const pengumumanSchema = z.object({
@@ -75,7 +99,8 @@ export const pengaturanSchema = z.object({
 export const penggunaUpdateSchema = z.object({
   nama: z.string().trim().min(2, 'Nama minimal 2 karakter').max(120),
   username: z.string().trim().max(50).optional().or(z.literal('')),
-  role: z.enum(['admin', 'kepsek', 'waka_kurikulum', 'waka_kesiswaan', 'wali_kelas', 'guru']),
+  roles: z.array(ROLE_ENUM).min(1, 'Pilih minimal 1 peran untuk akun ini'),
+  guru_id: z.number().int().positive().nullable(),
   kelas_binaan: z.string().trim().max(40),
   mapel_ampu: z.string().trim().max(80),
   is_active: z.boolean(),

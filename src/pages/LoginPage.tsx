@@ -12,13 +12,15 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { DEFAULT_PENGATURAN, ROLE_META } from '../lib/constants';
+import { DEFAULT_PENGATURAN, normalizeRoles, ROLE_META } from '../lib/constants';
+import { getDemoProfiles } from '../lib/demoStore';
 import { SetupGuideModal } from '../components/ui/SetupGuideModal';
 import { ThemeSwitcher } from '../components/ui/ThemeSwitcher';
 
 export function LoginPage() {
-  const { signIn, resetPassword, isConfigured, authError } = useAuth();
+  const { signIn, signInDemo, resetPassword, isConfigured, isDemoMode, authError } = useAuth();
   const { showToast } = useToast();
+  const demoProfiles = isDemoMode ? getDemoProfiles() : [];
 
   const [mode, setMode] = useState<'login' | 'reset'>('login');
   const [email, setEmail] = useState('');
@@ -298,6 +300,41 @@ export function LoginPage() {
               )}
             </form>
           </div>
+
+          {isDemoMode && (
+            <div className="mt-5 p-4 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 space-y-2.5">
+              <div className="text-xs font-extrabold text-cyan-700">
+                Mode Demo Lokal Aktif (localStorage)
+              </div>
+              <p className="text-[11px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                Karena kredensial Supabase belum diisi, Anda dapat mencoba seluruh 6 peran (termasuk akun
+                multi-role Guru + Waka / Wali Kelas) secara lokal:
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {demoProfiles.map((dp) => {
+                  const rList = normalizeRoles(dp.roles, dp.role);
+                  return (
+                    <button
+                      key={dp.id}
+                      type="button"
+                      onClick={() => {
+                        signInDemo(dp.id);
+                        showToast(`Masuk sebagai ${dp.nama} (Mode Demo).`, 'info');
+                      }}
+                      className="glass-pill px-3 py-2 rounded-xl text-left hover:brightness-95 transition cursor-pointer"
+                    >
+                      <div className="text-[11.5px] font-extrabold truncate" style={{ color: 'var(--ink)' }}>
+                        {dp.nama}
+                      </div>
+                      <div className="text-[10px] font-semibold truncate" style={{ color: 'var(--brand)' }}>
+                        {rList.map((r) => ROLE_META[r].label).join(' + ')}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div
             className="mt-6 pt-5 border-t"

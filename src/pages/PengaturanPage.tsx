@@ -62,6 +62,8 @@ export function PengaturanPage() {
     { name: 'guru', count: data.guru.length },
     { name: 'jadwal', count: data.jadwal.length },
     { name: 'absensi', count: data.absensi.length },
+    { name: 'jurnal_mengajar', count: data.jurnal_mengajar.length },
+    { name: 'absensi_guru', count: data.absensi_guru.length },
     { name: 'nilai', count: data.nilai.length },
     { name: 'kesiswaan', count: data.kesiswaan.length },
     { name: 'pengumuman', count: data.pengumuman.length },
@@ -74,7 +76,7 @@ export function PengaturanPage() {
       <div>
         <h1 className="text-2xl font-extrabold text-[#23213D]">Pengaturan & Integrasi Supabase</h1>
         <p className="text-sm text-[#6E6D86]">
-          Kelola profil madrasah dan pantau status koneksi 10 tabel Supabase.
+          Kelola profil madrasah dan pantau status koneksi 12 tabel Supabase.
         </p>
       </div>
 

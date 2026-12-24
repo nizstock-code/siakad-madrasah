@@ -1,4 +1,11 @@
-import type { EditableModule, Hari, KategoriPengumuman, MenuKey, Pengaturan, RoleKey } from '../types/database';
+import type {
+  EditableModule,
+  Hari,
+  KategoriPengumuman,
+  MenuKey,
+  Pengaturan,
+  RoleKey,
+} from '../types/database';
 
 export const MAPEL_LIST = [
   "Al-Qur'an Hadits",
@@ -33,6 +40,30 @@ export const KATEGORI_PENGUMUMAN: KategoriPengumuman[] = [
   'Umum',
 ];
 
+export const ROLE_PRIORITY: RoleKey[] = [
+  'admin',
+  'kepsek',
+  'waka_kurikulum',
+  'waka_kesiswaan',
+  'wali_kelas',
+  'guru',
+];
+
+export const ALL_EDITABLE_MODULES: EditableModule[] = [
+  'siswa',
+  'guru',
+  'kelas',
+  'jadwal',
+  'absensi',
+  'jurnal',
+  'absensi_guru',
+  'nilai',
+  'kesiswaan',
+  'pengumuman',
+  'pengguna',
+  'pengaturan',
+];
+
 export interface RoleMeta {
   label: string;
   short: string;
@@ -53,6 +84,8 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
       'kelas',
       'jadwal',
       'absensi',
+      'jurnal',
+      'absensi_guru',
       'nilai',
       'kesiswaan',
       'pengumuman',
@@ -66,6 +99,8 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
       kelas: true,
       jadwal: true,
       absensi: true,
+      jurnal: true,
+      absensi_guru: true,
       nilai: true,
       kesiswaan: true,
       pengumuman: true,
@@ -74,16 +109,31 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
     },
   },
   kepsek: {
-    label: 'Kepala Madrasah',
-    short: 'Monitoring Eksekutif',
+    label: 'Kepala Sekolah',
+    short: 'Monitoring Eksekutif (Read-Only)',
     color: 'bg-[#FFEBE5] text-[#E05A40]',
-    menus: ['dashboard', 'siswa', 'guru', 'absensi', 'nilai', 'kesiswaan', 'pengumuman', 'rekap'],
+    menus: [
+      'dashboard',
+      'siswa',
+      'guru',
+      'kelas',
+      'jadwal',
+      'absensi',
+      'jurnal',
+      'absensi_guru',
+      'nilai',
+      'kesiswaan',
+      'pengumuman',
+      'rekap',
+    ],
     canEdit: {
       siswa: false,
       guru: false,
       kelas: false,
       jadwal: false,
       absensi: false,
+      jurnal: false,
+      absensi_guru: false,
       nilai: false,
       kesiswaan: false,
       pengumuman: true,
@@ -93,15 +143,27 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
   },
   waka_kurikulum: {
     label: 'Waka Kurikulum',
-    short: 'Akademik & Penjadwalan',
+    short: 'Jadwal, Mapel & Kurikulum',
     color: 'bg-[#E7F1FF] text-[#2563EB]',
-    menus: ['dashboard', 'guru', 'kelas', 'jadwal', 'nilai', 'rekap', 'pengumuman'],
+    menus: [
+      'dashboard',
+      'guru',
+      'kelas',
+      'jadwal',
+      'jurnal',
+      'absensi_guru',
+      'nilai',
+      'rekap',
+      'pengumuman',
+    ],
     canEdit: {
       siswa: false,
       guru: true,
       kelas: true,
       jadwal: true,
       absensi: false,
+      jurnal: true,
+      absensi_guru: true,
       nilai: true,
       kesiswaan: false,
       pengumuman: true,
@@ -113,13 +175,22 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
     label: 'Waka Kesiswaan',
     short: 'Pembinaan & Kedisiplinan',
     color: 'bg-[#FFF5D9] text-[#B45309]',
-    menus: ['dashboard', 'siswa', 'absensi', 'kesiswaan', 'pengumuman'],
+    menus: [
+      'dashboard',
+      'siswa',
+      'absensi',
+      'absensi_guru',
+      'kesiswaan',
+      'pengumuman',
+    ],
     canEdit: {
       siswa: true,
       guru: false,
       kelas: false,
       jadwal: false,
       absensi: true,
+      jurnal: false,
+      absensi_guru: true,
       nilai: false,
       kesiswaan: true,
       pengumuman: true,
@@ -128,16 +199,28 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
     },
   },
   wali_kelas: {
-    label: 'Wali Kelas & Guru',
+    label: 'Wali Kelas',
     short: 'Pembina Kelas Binaan',
     color: 'bg-[#E6FAF2] text-[#059669]',
-    menus: ['dashboard', 'siswa', 'jadwal', 'absensi', 'nilai', 'kesiswaan', 'rekap'],
+    menus: [
+      'dashboard',
+      'siswa',
+      'jadwal',
+      'absensi',
+      'jurnal',
+      'absensi_guru',
+      'nilai',
+      'kesiswaan',
+      'rekap',
+    ],
     canEdit: {
       siswa: false,
       guru: false,
       kelas: false,
       jadwal: false,
       absensi: true,
+      jurnal: true,
+      absensi_guru: true,
       nilai: true,
       kesiswaan: true,
       pengumuman: false,
@@ -149,13 +232,23 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
     label: 'Guru Mapel',
     short: 'Pengajar Mata Pelajaran',
     color: 'bg-[#F3F4FA] text-[#4B4968]',
-    menus: ['dashboard', 'jadwal', 'absensi', 'nilai', 'pengumuman'],
+    menus: [
+      'dashboard',
+      'jadwal',
+      'absensi',
+      'jurnal',
+      'absensi_guru',
+      'nilai',
+      'pengumuman',
+    ],
     canEdit: {
       siswa: false,
       guru: false,
       kelas: false,
       jadwal: false,
       absensi: true,
+      jurnal: true,
+      absensi_guru: true,
       nilai: true,
       kesiswaan: false,
       pengumuman: false,
@@ -164,6 +257,52 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
     },
   },
 };
+
+export function normalizeRoles(
+  roles?: RoleKey[] | null,
+  legacyRole?: RoleKey | null
+): RoleKey[] {
+  const validSet = new Set<RoleKey>(ROLE_PRIORITY);
+  const picked = new Set<RoleKey>();
+  if (Array.isArray(roles)) {
+    roles.forEach((r) => {
+      if (validSet.has(r)) picked.add(r);
+    });
+  }
+  if (picked.size === 0 && legacyRole && validSet.has(legacyRole)) {
+    picked.add(legacyRole);
+  }
+  if (picked.size === 0) picked.add('guru');
+  return ROLE_PRIORITY.filter((r) => picked.has(r));
+}
+
+export function getPrimaryRole(roles: RoleKey[]): RoleKey {
+  return ROLE_PRIORITY.find((r) => roles.includes(r)) ?? 'guru';
+}
+
+export function getCombinedMenus(roles: RoleKey[]): MenuKey[] {
+  const set = new Set<MenuKey>();
+  roles.forEach((r) => {
+    ROLE_META[r]?.menus.forEach((m) => set.add(m));
+  });
+  return Array.from(set);
+}
+
+export function getCombinedCanEdit(roles: RoleKey[]): Record<EditableModule, boolean> {
+  const out = {} as Record<EditableModule, boolean>;
+  ALL_EDITABLE_MODULES.forEach((mod) => {
+    out[mod] = roles.some((r) => Boolean(ROLE_META[r]?.canEdit[mod]));
+  });
+  return out;
+}
+
+export function isDualRoleAccount(roles: RoleKey[]): boolean {
+  const hasTeaching = roles.includes('guru');
+  const hasAdditional = roles.some((r) =>
+    ['waka_kurikulum', 'waka_kesiswaan', 'wali_kelas'].includes(r)
+  );
+  return hasTeaching && hasAdditional;
+}
 
 export interface MenuDef {
   label: string;
@@ -174,6 +313,8 @@ export interface MenuDef {
     | 'school'
     | 'calendar-days'
     | 'clipboard-check'
+    | 'book-open'
+    | 'user-check'
     | 'file-spreadsheet'
     | 'award'
     | 'megaphone'
@@ -190,6 +331,8 @@ export const MENU_DEFS: Record<MenuKey, MenuDef> = {
   kelas: { label: 'Manajemen Kelas', icon: 'school' },
   jadwal: { label: 'Jadwal Pelajaran', icon: 'calendar-days' },
   absensi: { label: 'Absensi Siswa', icon: 'clipboard-check', hasBadge: true },
+  jurnal: { label: 'Jurnal Mengajar', icon: 'book-open' },
+  absensi_guru: { label: 'Absensi Guru', icon: 'user-check' },
   nilai: { label: 'Input Nilai & Rapor', icon: 'file-spreadsheet' },
   kesiswaan: { label: 'Poin & Prestasi', icon: 'award' },
   pengumuman: { label: 'Pengumuman', icon: 'megaphone' },
@@ -210,7 +353,7 @@ export const MENU_GROUPS: MenuGroup[] = [
   },
   {
     label: 'AKADEMIK',
-    items: ['absensi', 'nilai', 'kelas'],
+    items: ['absensi', 'jurnal', 'absensi_guru', 'nilai', 'kelas'],
   },
   {
     label: 'KESISWAAN',
@@ -227,8 +370,8 @@ export const DEFAULT_PENGATURAN: Pengaturan = {
   nama_madrasah: import.meta.env.VITE_SCHOOL_NAME || 'MA Cendekia Nusantara',
   nsm: '131234040001',
   tahun_ajaran: import.meta.env.VITE_TAHUN_AJARAN || '2026/2027',
-  semester_aktif: (import.meta.env.VITE_SEMESTER === 'Genap' ? 'Genap' : 'Ganjil'),
+  semester_aktif: import.meta.env.VITE_SEMESTER === 'Genap' ? 'Genap' : 'Ganjil',
   nama_kepala: 'Dr. H. Ahmad Fauzi, M.Pd.I',
   nip_kepala: '19750812 200501 1 003',
-  alamat: '',
+  alamat: 'Jl. Pendidikan Islam No. 12, Yogyakarta',
 };

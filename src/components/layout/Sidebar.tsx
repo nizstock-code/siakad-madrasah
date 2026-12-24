@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Award,
+  BookOpen,
   CalendarDays,
   ClipboardCheck,
   FileSpreadsheet,
@@ -12,6 +13,7 @@ import {
   RefreshCw,
   School,
   Settings,
+  UserCheck,
   UserCog,
   Users,
   X,
@@ -19,7 +21,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
-import { MENU_DEFS, MENU_GROUPS, ROLE_META, type MenuDef } from '../../lib/constants';
+import {
+  getCombinedMenus,
+  MENU_DEFS,
+  MENU_GROUPS,
+  ROLE_META,
+  type MenuDef,
+} from '../../lib/constants';
 import type { MenuKey, RoleKey } from '../../types/database';
 import { ThemeSwitcher } from '../ui/ThemeSwitcher';
 
@@ -30,6 +38,8 @@ const ICON_MAP: Record<MenuDef['icon'], LucideIcon> = {
   school: School,
   'calendar-days': CalendarDays,
   'clipboard-check': ClipboardCheck,
+  'book-open': BookOpen,
+  'user-check': UserCheck,
   'file-spreadsheet': FileSpreadsheet,
   award: Award,
   megaphone: Megaphone,
@@ -44,6 +54,8 @@ const ICON_ACCENTS: Record<MenuKey, string> = {
   guru: '#F43F5E',
   jadwal: '#06B6D4',
   absensi: '#10B981',
+  jurnal: '#8B5CF6',
+  absensi_guru: '#0EA5E9',
   nilai: '#A855F7',
   kelas: '#F59E0B',
   kesiswaan: '#EC4899',
@@ -99,8 +111,10 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
   const {
     profile,
     effectiveRole,
+    effectiveRoles,
     canSwitchRolePreview,
     isPreviewingRole,
+    isDemoMode,
     setViewRole,
     isConfigured,
   } = useAuth();
@@ -109,11 +123,15 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
   if (!profile || !effectiveRole) return null;
 
   const meta = ROLE_META[effectiveRole];
-  const allowedMenus = new Set(meta.menus);
+  const allowedMenus = new Set(getCombinedMenus(effectiveRoles));
   const initial = (profile.nama || 'U').charAt(0).toUpperCase();
   const absStats = getAbsensiStats(scopedSiswa);
   const greetingName =
     effectiveRole === 'admin' ? 'ADMIN' : (profile.nama || 'User').split(' ')[0];
+  const roleLabelSummary =
+    effectiveRoles.length > 1
+      ? `${meta.label} +${effectiveRoles.length - 1}`
+      : meta.label;
 
   return (
     <aside
@@ -172,9 +190,15 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
             </div>
             <span
               className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
-                isConfigured ? 'bg-[#10B981]' : 'bg-[#F59E0B]'
+                isConfigured ? 'bg-[#10B981]' : isDemoMode ? 'bg-[#06B6D4]' : 'bg-[#F59E0B]'
               }`}
-              title={isConfigured ? 'Terhubung Supabase' : 'Belum dikonfigurasi'}
+              title={
+                isConfigured
+                  ? 'Terhubung Supabase'
+                  : isDemoMode
+                    ? 'Mode Demo Lokal (localStorage)'
+                    : 'Belum dikonfigurasi'
+              }
             />
           </div>
           <div className="min-w-0 flex-1">
@@ -187,8 +211,9 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
             <div
               className="text-[10.5px] font-semibold truncate mt-0.5"
               style={{ color: 'var(--sidebar-muted)' }}
+              title={effectiveRoles.map((r) => ROLE_META[r].label).join(' + ')}
             >
-              {meta.label} • TA {data.pengaturan.tahun_ajaran}
+              {roleLabelSummary} • TA {data.pengaturan.tahun_ajaran}
             </div>
           </div>
         </div>
