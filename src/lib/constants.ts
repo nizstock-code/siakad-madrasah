@@ -186,17 +186,41 @@ export interface MenuDef {
 export const MENU_DEFS: Record<MenuKey, MenuDef> = {
   dashboard: { label: 'Dashboard', icon: 'layout-dashboard' },
   siswa: { label: 'Data Siswa', icon: 'users' },
-  guru: { label: 'Data Guru & Staf', icon: 'graduation-cap' },
+  guru: { label: 'Guru & Staf', icon: 'graduation-cap' },
   kelas: { label: 'Manajemen Kelas', icon: 'school' },
   jadwal: { label: 'Jadwal Pelajaran', icon: 'calendar-days' },
   absensi: { label: 'Absensi Siswa', icon: 'clipboard-check', hasBadge: true },
   nilai: { label: 'Input Nilai & Rapor', icon: 'file-spreadsheet' },
-  kesiswaan: { label: 'Kesiswaan & Poin', icon: 'award' },
+  kesiswaan: { label: 'Poin & Prestasi', icon: 'award' },
   pengumuman: { label: 'Pengumuman', icon: 'megaphone' },
-  rekap: { label: 'Rekap & Cetak', icon: 'printer' },
+  rekap: { label: 'Rekap & Cetak Rapor', icon: 'printer' },
   pengguna: { label: 'Manajemen Pengguna', icon: 'user-cog' },
-  pengaturan: { label: 'Pengaturan & DB', icon: 'settings' },
+  pengaturan: { label: 'Pengaturan', icon: 'settings' },
 };
+
+export interface MenuGroup {
+  label: string;
+  items: MenuKey[];
+}
+
+export const MENU_GROUPS: MenuGroup[] = [
+  {
+    label: 'MAIN',
+    items: ['dashboard', 'siswa', 'guru', 'jadwal'],
+  },
+  {
+    label: 'AKADEMIK',
+    items: ['absensi', 'nilai', 'kelas'],
+  },
+  {
+    label: 'KESISWAAN',
+    items: ['kesiswaan', 'pengumuman'],
+  },
+  {
+    label: 'LAPORAN',
+    items: ['rekap', 'pengguna', 'pengaturan'],
+  },
+];
 
 export const DEFAULT_PENGATURAN: Pengaturan = {
   id: 1,

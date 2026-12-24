@@ -1,6 +1,7 @@
 import { Menu } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
+import { ThemeSwitcher } from '../ui/ThemeSwitcher';
 
 interface MobileHeaderProps {
   onOpenMenu: () => void;
@@ -12,34 +13,47 @@ export function MobileHeader({ onOpenMenu }: MobileHeaderProps) {
   const initial = (profile?.nama || 'U').charAt(0).toUpperCase();
 
   return (
-    <header className="lg:hidden fixed top-0 left-0 right-0 z-30 bg-white/90 backdrop-blur-md border-b border-indigo-100 px-4 py-3 flex items-center justify-between no-print">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="lg:hidden fixed top-0 left-0 right-0 z-30 glass-topbar border-b border-[var(--surface-border)] px-3.5 py-2.5 flex items-center justify-between gap-2 no-print">
+      <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
           onClick={onOpenMenu}
           aria-label="Buka Menu"
-          className="p-2 rounded-xl bg-[#EFEAFF] text-[#6D58C8] active:scale-95 transition shrink-0"
+          className="p-2 rounded-xl glass-pill active:scale-95 transition shrink-0 cursor-pointer"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="w-5 h-5" style={{ color: 'var(--brand)' }} />
         </button>
         <div className="min-w-0">
-          <div className="font-bold text-sm text-[#23213D] leading-tight truncate">
+          <div
+            className="font-extrabold text-sm leading-tight truncate"
+            style={{ color: 'var(--ink)' }}
+          >
             {data.pengaturan.nama_madrasah}
           </div>
           <div
-            className={`text-[11px] font-bold flex items-center gap-1 mt-0.5 ${
-              isConfigured ? 'text-[#10B981]' : 'text-[#D97706]'
+            className={`text-[10.5px] font-bold flex items-center gap-1 mt-0.5 ${
+              isConfigured ? 'text-[#10B981]' : 'text-[#F59E0B]'
             }`}
           >
             <span
-              className={`w-2 h-2 rounded-full ${isConfigured ? 'bg-[#10B981]' : 'bg-[#F59E0B]'}`}
+              className={`w-1.5 h-1.5 rounded-full ${
+                isConfigured ? 'bg-[#10B981]' : 'bg-[#F59E0B]'
+              }`}
             />
-            {isConfigured ? 'Supabase Auth Aktif' : 'Belum Konfigurasi'}
+            {isConfigured ? 'Supabase Aktif' : 'Belum Konfigurasi'}
           </div>
         </div>
       </div>
-      <div className="w-9 h-9 rounded-full sidebar-gradient text-white font-bold flex items-center justify-center text-sm shadow-sm shrink-0">
-        {initial}
+      <div className="flex items-center gap-2 shrink-0">
+        <ThemeSwitcher variant="header" />
+        <div
+          className="w-9 h-9 rounded-full text-white font-extrabold flex items-center justify-center text-sm shadow-md shrink-0"
+          style={{
+            background: 'linear-gradient(135deg, #a78bfa 0%, #22d3ee 100%)',
+          }}
+        >
+          {initial}
+        </div>
       </div>
     </header>
   );

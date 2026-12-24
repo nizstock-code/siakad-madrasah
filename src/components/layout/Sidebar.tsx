@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Award,
   CalendarDays,
   ClipboardCheck,
@@ -18,8 +19,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
-import { MENU_DEFS, ROLE_META, type MenuDef } from '../../lib/constants';
-import type { MenuKey } from '../../types/database';
+import { MENU_DEFS, MENU_GROUPS, ROLE_META, type MenuDef } from '../../lib/constants';
+import type { MenuKey, RoleKey } from '../../types/database';
+import { ThemeSwitcher } from '../ui/ThemeSwitcher';
 
 const ICON_MAP: Record<MenuDef['icon'], LucideIcon> = {
   'layout-dashboard': LayoutDashboard,
@@ -36,6 +38,21 @@ const ICON_MAP: Record<MenuDef['icon'], LucideIcon> = {
   settings: Settings,
 };
 
+const ICON_ACCENTS: Record<MenuKey, string> = {
+  dashboard: '#8B5CF6',
+  siswa: '#6366F1',
+  guru: '#F43F5E',
+  jadwal: '#06B6D4',
+  absensi: '#10B981',
+  nilai: '#A855F7',
+  kelas: '#F59E0B',
+  kesiswaan: '#EC4899',
+  pengumuman: '#3B82F6',
+  rekap: '#0EA5E9',
+  pengguna: '#8B5CF6',
+  pengaturan: '#14B8A6',
+};
+
 interface SidebarProps {
   activePage: MenuKey;
   open: boolean;
@@ -44,125 +61,273 @@ interface SidebarProps {
   onLogout: () => void;
 }
 
+function MadrasahLogo() {
+  return (
+    <div
+      className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
+      style={{
+        background: 'linear-gradient(135deg, rgba(167,139,250,0.95) 0%, rgba(34,211,238,0.88) 100%)',
+      }}
+    >
+      <svg viewBox="0 0 32 32" className="w-6 h-6 text-white" fill="none" aria-hidden="true">
+        <rect
+          x="8"
+          y="8"
+          width="16"
+          height="16"
+          rx="2.5"
+          stroke="currentColor"
+          strokeWidth="2.2"
+        />
+        <rect
+          x="8"
+          y="8"
+          width="16"
+          height="16"
+          rx="2.5"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          transform="rotate(45 16 16)"
+        />
+        <circle cx="16" cy="16" r="2.2" fill="currentColor" />
+      </svg>
+    </div>
+  );
+}
+
 export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: SidebarProps) {
-  const { profile, isConfigured } = useAuth();
-  const { scopedSiswa, getAbsensiStats, refreshAll, isFetching } = useData();
+  const {
+    profile,
+    effectiveRole,
+    canSwitchRolePreview,
+    isPreviewingRole,
+    setViewRole,
+    isConfigured,
+  } = useAuth();
+  const { data, scopedSiswa, getAbsensiStats, refreshAll, isFetching } = useData();
 
-  if (!profile) return null;
+  if (!profile || !effectiveRole) return null;
 
-  const meta = ROLE_META[profile.role];
+  const meta = ROLE_META[effectiveRole];
+  const allowedMenus = new Set(meta.menus);
   const initial = (profile.nama || 'U').charAt(0).toUpperCase();
   const absStats = getAbsensiStats(scopedSiswa);
+  const greetingName =
+    effectiveRole === 'admin' ? 'ADMIN' : (profile.nama || 'User').split(' ')[0];
 
   return (
     <aside
       id="sidebar"
-      className={`fixed top-3 left-3 bottom-3 w-[274px] rounded-3xl sidebar-gradient shadow-[var(--shadow-sidebar)] z-50 flex flex-col justify-between p-5 text-white transition-transform duration-300 overflow-y-auto no-print ${
+      className={`glass-sidebar fixed top-3 left-3 bottom-3 w-[272px] rounded-3xl z-50 flex flex-col justify-between p-4 transition-transform duration-300 overflow-y-auto no-print ${
         open ? 'translate-x-0' : '-translate-x-[120%]'
       } lg:translate-x-0`}
     >
-      <div>
+      <div className="space-y-4">
         <button
           type="button"
           onClick={onClose}
           aria-label="Tutup Menu"
-          className="lg:hidden absolute top-4 right-4 p-1.5 rounded-full bg-white/20 text-white hover:bg-white/30"
+          className="lg:hidden absolute top-3.5 right-3.5 p-1.5 rounded-full bg-white/25 hover:bg-white/40 cursor-pointer"
+          style={{ color: 'var(--sidebar-text)' }}
         >
           <X className="w-4 h-4" />
         </button>
 
-        {/* Profil Pengguna & Role Aktif */}
-        <div className="flex flex-col items-center text-center pt-1 pb-4 border-b border-white/15 mb-3">
-          <div className="relative mb-2">
-            <div className="w-[62px] h-[62px] rounded-full bg-white shadow-md flex items-center justify-center text-[#7E67DF] font-extrabold text-xl">
-              {initial}
+        {/* Brand Header */}
+        <div className="flex items-center gap-3 px-1.5 pt-1">
+          <MadrasahLogo />
+          <div className="min-w-0">
+            <div
+              className="text-[15px] font-extrabold tracking-tight leading-tight"
+              style={{ color: 'var(--sidebar-text)' }}
+            >
+              SIAKAD MA
             </div>
-            <span
-              className={`absolute bottom-0 right-0 w-4 h-4 ${
-                isConfigured ? 'bg-[#34D399]' : 'bg-[#F59E0B]'
-              } border-[3px] border-[#9984EB] rounded-full`}
-              title={isConfigured ? 'Terhubung Supabase' : 'Belum dikonfigurasi'}
-            />
-          </div>
-          <h2 className="font-bold text-[14.5px] tracking-tight leading-snug line-clamp-1">
-            {profile.nama}
-          </h2>
-          <span className="mt-1 px-2.5 py-0.5 rounded-full bg-white/25 text-[10.5px] font-bold tracking-wide">
-            {meta.label}
-          </span>
-          {profile.role === 'wali_kelas' && profile.kelas_binaan && (
-            <div className="text-[10.5px] text-white/85 mt-1">
-              Binaan: {profile.kelas_binaan}
-              {profile.mapel_ampu ? ` • ${profile.mapel_ampu}` : ''}
+            <div
+              className="text-[11px] font-semibold truncate"
+              style={{ color: 'var(--sidebar-muted)' }}
+            >
+              {data.pengaturan.nama_madrasah.replace(/^MA\s+/i, '') || 'Cendekia Nusantara'}
             </div>
-          )}
-          {profile.role === 'guru' && profile.mapel_ampu && (
-            <div className="text-[10.5px] text-white/85 mt-1">Mapel: {profile.mapel_ampu}</div>
-          )}
-
-          <div className="mt-2.5 px-3 py-1 rounded-full bg-white/15 text-[10.5px] font-bold flex items-center gap-1.5">
-            <span
-              className={`w-2 h-2 rounded-full ${isConfigured ? 'bg-[#34D399]' : 'bg-[#FCD34D]'}`}
-            />
-            <span>{isConfigured ? 'Terhubung Supabase' : 'Belum Konfigurasi'}</span>
           </div>
         </div>
 
-        {/* Navigasi Dinamis Berdasarkan Role */}
-        <nav className="space-y-1" aria-label="Menu utama">
-          {meta.menus.map((key) => {
-            const def = MENU_DEFS[key];
-            const Icon = ICON_MAP[def.icon];
-            let label = def.label;
-            if (profile.role === 'wali_kelas' && key === 'siswa') label = 'Siswa Kelas Binaan';
-            if (profile.role === 'kepsek' && key === 'siswa') label = 'Monitoring Siswa';
-            if (profile.role === 'kepsek' && key === 'guru') label = 'Monitoring Guru';
+        {/* Mini Profile Card */}
+        <div
+          className="flex items-center gap-3 p-2.5 rounded-2xl border"
+          style={{
+            background: 'rgba(255,255,255,0.16)',
+            borderColor: 'rgba(255,255,255,0.28)',
+          }}
+        >
+          <div className="relative shrink-0">
+            <div
+              className="w-10 h-10 rounded-full font-extrabold text-sm flex items-center justify-center shadow-md"
+              style={{
+                background: 'linear-gradient(135deg, #a78bfa 0%, #22d3ee 100%)',
+                color: '#ffffff',
+              }}
+            >
+              {initial}
+            </div>
+            <span
+              className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
+                isConfigured ? 'bg-[#10B981]' : 'bg-[#F59E0B]'
+              }`}
+              title={isConfigured ? 'Terhubung Supabase' : 'Belum dikonfigurasi'}
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div
+              className="text-[12.5px] font-extrabold truncate leading-tight"
+              style={{ color: 'var(--sidebar-text)' }}
+            >
+              Halo, {greetingName}
+            </div>
+            <div
+              className="text-[10.5px] font-semibold truncate mt-0.5"
+              style={{ color: 'var(--sidebar-muted)' }}
+            >
+              {meta.label} • TA {data.pengaturan.tahun_ajaran}
+            </div>
+          </div>
+        </div>
 
-            const isActive = activePage === key;
-            const showBadge = def.hasBadge && absStats.nonHadir > 0;
+        {/* Navigasi Berjenjang (MAIN, AKADEMIK, KESISWAAN, LAPORAN) */}
+        <nav className="space-y-3.5" aria-label="Menu utama">
+          {MENU_GROUPS.map((group) => {
+            const visibleItems = group.items.filter((k) => allowedMenus.has(k));
+            if (visibleItems.length === 0) return null;
 
             return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => onNavigate(key)}
-                className={`nav-btn ${
-                  isActive ? 'active' : ''
-                } w-full flex items-center justify-between px-4 py-2.5 rounded-full text-[13px] font-medium transition-all text-left`}
-              >
-                <span className="flex items-center gap-3 min-w-0">
-                  <Icon className="w-[17px] h-[17px] shrink-0" />
-                  <span className="truncate">{label}</span>
-                </span>
-                {showBadge && (
-                  <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#F8846D] text-white text-[10.5px] font-bold flex items-center justify-center shrink-0 tabular-nums">
-                    {absStats.nonHadir}
-                  </span>
-                )}
-              </button>
+              <div key={group.label} className="space-y-1">
+                <div
+                  className="px-3 text-[10px] font-extrabold tracking-[0.12em] uppercase"
+                  style={{ color: 'var(--sidebar-muted)' }}
+                >
+                  {group.label}
+                </div>
+                {visibleItems.map((key) => {
+                  const def = MENU_DEFS[key];
+                  const Icon = ICON_MAP[def.icon];
+                  let label = def.label;
+                  if (effectiveRole === 'wali_kelas' && key === 'siswa') {
+                    label = 'Siswa Kelas Binaan';
+                  }
+                  if (effectiveRole === 'kepsek' && key === 'siswa') {
+                    label = 'Monitoring Siswa';
+                  }
+                  if (effectiveRole === 'kepsek' && key === 'guru') {
+                    label = 'Monitoring Guru';
+                  }
+
+                  const isActive = activePage === key;
+                  const showBadge = def.hasBadge && absStats.nonHadir > 0;
+
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => onNavigate(key)}
+                      className={`nav-btn ${
+                        isActive ? 'active' : ''
+                      } w-full flex items-center justify-between px-3 py-2 rounded-2xl text-[12.5px] font-semibold transition-all text-left cursor-pointer`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition"
+                          style={{
+                            background: isActive
+                              ? `${ICON_ACCENTS[key]}22`
+                              : 'rgba(255,255,255,0.12)',
+                            color: isActive ? ICON_ACCENTS[key] : 'currentColor',
+                          }}
+                        >
+                          <Icon className="w-[15px] h-[15px]" />
+                        </span>
+                        <span className="truncate">{label}</span>
+                      </span>
+                      {showBadge && (
+                        <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-gradient-to-r from-[#F43F5E] to-[#FB7185] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 tabular-nums shadow-sm">
+                          {absStats.nonHadir}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             );
           })}
         </nav>
       </div>
 
-      {/* Aksi Bawah: Sinkronisasi & Logout */}
-      <div className="mt-5 pt-4 border-t border-white/15 space-y-2">
-        <button
-          type="button"
-          onClick={() => void refreshAll()}
-          disabled={isFetching}
-          className="w-full py-2.5 px-3 rounded-2xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold flex items-center justify-center gap-2 transition disabled:opacity-60"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
-          Sinkronkan Data
-        </button>
-        <button
-          type="button"
-          onClick={onLogout}
-          className="w-full py-2.5 px-3 rounded-2xl bg-[#F8846D] hover:bg-[#EE6E55] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md transition"
-        >
-          <LogOut className="w-3.5 h-3.5" /> Keluar (Logout)
-        </button>
+      {/* Bawah: Theme Switcher, Switch Peran Cepat (Admin), Sinkron & Logout */}
+      <div className="mt-4 pt-3.5 border-t border-white/20 space-y-2">
+        <ThemeSwitcher variant="sidebar" />
+
+        {canSwitchRolePreview ? (
+          <div
+            className="rounded-2xl px-3 py-2 border flex items-center gap-2"
+            style={{
+              background: 'rgba(255,255,255,0.14)',
+              borderColor: isPreviewingRole ? '#F59E0B' : 'rgba(255,255,255,0.24)',
+            }}
+          >
+            <ArrowLeftRight
+              className="w-3.5 h-3.5 shrink-0"
+              style={{ color: isPreviewingRole ? '#F59E0B' : 'var(--sidebar-muted)' }}
+            />
+            <label htmlFor="role-preview-select" className="sr-only">
+              Ganti Role Pratinjau
+            </label>
+            <select
+              id="role-preview-select"
+              value={effectiveRole}
+              onChange={(e) => setViewRole(e.target.value as RoleKey)}
+              className="w-full bg-transparent text-[11.5px] font-bold outline-none cursor-pointer"
+              style={{ color: 'var(--sidebar-text)' }}
+              title="Pratinjau tampilan peran (izin server tetap dibatasi RLS)"
+            >
+              {(Object.keys(ROLE_META) as RoleKey[]).map((rk) => (
+                <option key={rk} value={rk} className="text-slate-900 bg-white">
+                  Role: {ROLE_META[rk].label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <div
+            className="px-3 py-2 rounded-2xl text-[11px] font-bold text-center border"
+            style={{
+              background: 'rgba(255,255,255,0.12)',
+              borderColor: 'rgba(255,255,255,0.2)',
+              color: 'var(--sidebar-text)',
+            }}
+          >
+            Akses: {ROLE_META[profile.role].label}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => void refreshAll()}
+            disabled={isFetching}
+            className="py-2 px-2.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-[11px] font-bold flex items-center justify-center gap-1.5 transition disabled:opacity-60 cursor-pointer"
+            style={{ color: 'var(--sidebar-text)' }}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+            <span>Sinkron</span>
+          </button>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="py-2 px-2.5 rounded-2xl bg-gradient-to-r from-[#F43F5E] to-[#FB7185] hover:brightness-105 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Keluar</span>
+          </button>
+        </div>
       </div>
     </aside>
   );

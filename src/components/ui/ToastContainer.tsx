@@ -11,33 +11,31 @@ export function ToastContainer() {
       aria-live="polite"
     >
       {toasts.map((toast) => {
-        const borderClass =
+        const accent =
           toast.type === 'error'
-            ? 'border-[#F8846D]'
+            ? '#F43F5E'
             : toast.type === 'info'
-              ? 'border-[#846EDE]'
-              : 'border-[#34D399]';
+              ? '#8B5CF6'
+              : '#10B981';
         const Icon =
           toast.type === 'error'
             ? AlertCircle
             : toast.type === 'info'
               ? Info
               : CheckCircle2;
-        const iconColor =
-          toast.type === 'error'
-            ? 'text-[#F8846D]'
-            : toast.type === 'info'
-              ? 'text-[#846EDE]'
-              : 'text-[#10B981]';
 
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto bg-white border-l-4 ${borderClass} rounded-2xl p-3.5 shadow-xl flex items-center justify-between gap-3 fade-in`}
+            className="pointer-events-auto glass-popover rounded-2xl p-3.5 flex items-center justify-between gap-3 fade-in"
+            style={{ borderLeft: `4px solid ${accent}` }}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <Icon className={`w-5 h-5 ${iconColor} shrink-0`} />
-              <span className="text-xs font-semibold text-[#23213D] leading-snug">
+              <Icon className="w-5 h-5 shrink-0" style={{ color: accent }} />
+              <span
+                className="text-xs font-semibold leading-snug"
+                style={{ color: 'var(--ink)' }}
+              >
                 {toast.message}
               </span>
             </div>
@@ -45,7 +43,8 @@ export function ToastContainer() {
               type="button"
               onClick={() => dismissToast(toast.id)}
               aria-label="Tutup notifikasi"
-              className="text-[#6E6D86] hover:text-[#23213D] shrink-0"
+              className="opacity-70 hover:opacity-100 shrink-0 cursor-pointer"
+              style={{ color: 'var(--ink-muted)' }}
             >
               <X className="w-3.5 h-3.5" />
             </button>

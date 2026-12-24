@@ -49,27 +49,37 @@ export function Modal({
       className={`app-dialog w-full p-4 ${printFriendly ? 'print-modal-wrapper' : ''}`}
     >
       <div
-        className={`w-full ${maxWidthClass} mx-auto bg-white rounded-[26px] shadow-2xl border border-white overflow-hidden fade-in ${
+        className={`w-full ${maxWidthClass} mx-auto glass-popover rounded-[28px] overflow-hidden fade-in ${
           printFriendly ? 'print-modal-card' : ''
         }`}
       >
         {!hideHeader && (
-          <div className="p-5 border-b border-[#F0F0F7] flex items-center justify-between gap-4 no-print">
+          <div
+            className="p-5 border-b flex items-center justify-between gap-4 no-print"
+            style={{ borderColor: 'var(--row-divider)' }}
+          >
             <div className="min-w-0">
               {title && (
-                <h3 className="text-base sm:text-lg font-extrabold text-[#23213D] leading-snug">
+                <h3
+                  className="text-base sm:text-lg font-extrabold leading-snug"
+                  style={{ color: 'var(--ink)' }}
+                >
                   {title}
                 </h3>
               )}
-              {subtitle && <p className="text-xs text-[#6E6D86] mt-0.5">{subtitle}</p>}
+              {subtitle && (
+                <p className="text-xs mt-0.5" style={{ color: 'var(--ink-muted)' }}>
+                  {subtitle}
+                </p>
+              )}
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Tutup dialog"
-              className="p-1.5 rounded-full bg-[#F3F4FA] text-[#6E6D86] hover:bg-[#E7E9F5] transition shrink-0"
+              className="p-2 rounded-full glass-pill hover:brightness-95 transition shrink-0 cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" style={{ color: 'var(--ink-muted)' }} />
             </button>
           </div>
         )}

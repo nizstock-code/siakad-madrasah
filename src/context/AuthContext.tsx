@@ -11,12 +11,16 @@ import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { ROLE_META } from '../lib/constants';
 import { mapAuthErrorMessage } from '../lib/format';
-import type { EditableModule, MenuKey, Pengguna } from '../types/database';
+import type { EditableModule, MenuKey, Pengguna, RoleKey } from '../types/database';
 
 interface AuthContextValue {
   session: Session | null;
   authUser: User | null;
   profile: Pengguna | null;
+  effectiveRole: RoleKey | null;
+  isPreviewingRole: boolean;
+  canSwitchRolePreview: boolean;
+  setViewRole: (role: RoleKey | null) => void;
   isLoading: boolean;
   authError: string | null;
   isConfigured: boolean;
@@ -33,6 +37,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Pengguna | null>(null);
+  const [viewRole, setViewRoleState] = useState<RoleKey | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(isSupabaseConfigured);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -168,23 +173,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setSession(null);
     setProfile(null);
+    setViewRoleState(null);
     setAuthError(null);
   }, []);
 
-  const canEdit = useCallback(
-    (moduleName: EditableModule) => {
-      if (!profile) return false;
-      return Boolean(ROLE_META[profile.role]?.canEdit[moduleName]);
+  const canSwitchRolePreview = profile?.role === 'admin';
+  const effectiveRole: RoleKey | null = profile
+    ? canSwitchRolePreview && viewRole
+      ? viewRole
+      : profile.role
+    : null;
+  const isPreviewingRole = Boolean(
+    profile && effectiveRole && effectiveRole !== profile.role
+  );
+
+  const setViewRole = useCallback(
+    (role: RoleKey | null) => {
+      if (!profile || profile.role !== 'admin') return;
+      if (!role || role === profile.role) {
+        setViewRoleState(null);
+      } else {
+        setViewRoleState(role);
+      }
     },
     [profile]
   );
 
+  const canEdit = useCallback(
+    (moduleName: EditableModule) => {
+      if (!profile || !effectiveRole) return false;
+      // Tidak pernah menaikkan izin melebihi role asli di database
+      return (
+        Boolean(ROLE_META[profile.role]?.canEdit[moduleName]) &&
+        Boolean(ROLE_META[effectiveRole]?.canEdit[moduleName])
+      );
+    },
+    [profile, effectiveRole]
+  );
+
   const hasMenu = useCallback(
     (menu: MenuKey) => {
-      if (!profile) return false;
-      return Boolean(ROLE_META[profile.role]?.menus.includes(menu));
+      if (!profile || !effectiveRole) return false;
+      return Boolean(ROLE_META[effectiveRole]?.menus.includes(menu));
     },
-    [profile]
+    [profile, effectiveRole]
   );
 
   const value = useMemo<AuthContextValue>(
@@ -192,6 +224,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       authUser: session?.user ?? null,
       profile,
+      effectiveRole,
+      isPreviewingRole,
+      canSwitchRolePreview,
+      setViewRole,
       isLoading,
       authError,
       isConfigured: isSupabaseConfigured,
@@ -202,7 +238,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       canEdit,
       hasMenu,
     }),
-    [session, profile, isLoading, authError, signIn, resetPassword, signOut, refreshProfile, canEdit, hasMenu]
+    [
+      session,
+      profile,
+      effectiveRole,
+      isPreviewingRole,
+      canSwitchRolePreview,
+      setViewRole,
+      isLoading,
+      authError,
+      signIn,
+      resetPassword,
+      signOut,
+      refreshProfile,
+      canEdit,
+      hasMenu,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

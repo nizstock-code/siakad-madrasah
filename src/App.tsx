@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { GraduationCap } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider, useData } from './context/DataContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { AppShell } from './components/layout/AppShell';
 import { GlobalLoader } from './components/ui/GlobalLoader';
@@ -22,16 +23,16 @@ import { PenggunaPage } from './pages/PenggunaPage';
 import { PengaturanPage } from './pages/PengaturanPage';
 
 function AuthenticatedWorkspace() {
-  const { profile, hasMenu } = useAuth();
+  const { profile, effectiveRole, hasMenu } = useAuth();
   const { isFetching } = useData();
   const [activePage, setActivePage] = useState<MenuKey>('dashboard');
 
-  // Pastikan halaman aktif selalu sesuai izin role saat profil berubah
+  // Pastikan halaman aktif selalu sesuai izin role saat profil / pratinjau peran berubah
   useEffect(() => {
-    if (profile && !hasMenu(activePage)) {
+    if (profile && effectiveRole && !hasMenu(activePage)) {
       setActivePage('dashboard');
     }
-  }, [profile, activePage, hasMenu]);
+  }, [profile, effectiveRole, activePage, hasMenu]);
 
   const handleNavigate = (page: MenuKey) => {
     if (!hasMenu(page)) return;
@@ -84,12 +85,19 @@ function RootRouter() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F3F4FA] p-6">
-        <div className="soft-card px-8 py-7 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl sidebar-gradient text-white flex items-center justify-center mx-auto shadow-md animate-pulse">
+      <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden">
+        <div className="liquid-bg-orbs" aria-hidden="true">
+          <div className="liquid-orb liquid-orb-1" />
+          <div className="liquid-orb liquid-orb-2" />
+          <div className="liquid-orb liquid-orb-3" />
+        </div>
+        <div className="glass-card px-8 py-7 text-center space-y-3 relative z-10">
+          <div className="w-12 h-12 rounded-2xl sidebar-gradient text-white flex items-center justify-center mx-auto shadow-lg animate-pulse">
             <GraduationCap className="w-6 h-6" />
           </div>
-          <p className="text-sm font-extrabold text-[#23213D]">Memuat sesi akademik...</p>
+          <p className="text-sm font-extrabold" style={{ color: 'var(--ink)' }}>
+            Memuat sesi akademik...
+          </p>
         </div>
       </div>
     );
@@ -108,12 +116,14 @@ function RootRouter() {
 
 export function App() {
   return (
-    <ToastProvider>
-      <AuthProvider>
-        <RootRouter />
-        <ToastContainer />
-      </AuthProvider>
-    </ToastProvider>
+    <ThemeProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <RootRouter />
+          <ToastContainer />
+        </AuthProvider>
+      </ToastProvider>
+    </ThemeProvider>
   );
 }
 
