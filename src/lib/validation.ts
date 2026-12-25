@@ -89,6 +89,8 @@ export const pengumumanSchema = z.object({
 export const pengaturanSchema = z.object({
   nama_madrasah: z.string().trim().min(3, 'Nama madrasah wajib diisi').max(120),
   nsm: z.string().trim().max(30),
+  npsn: z.string().trim().max(30),
+  logo_url: z.string().trim().max(2000).optional().or(z.literal('')),
   tahun_ajaran: z.string().trim().regex(/^\d{4}\/\d{4}$/, 'Gunakan format YYYY/YYYY (contoh: 2026/2027)'),
   semester_aktif: z.enum(['Ganjil', 'Genap']),
   nama_kepala: z.string().trim().min(2, 'Nama kepala madrasah wajib diisi').max(120),
@@ -96,9 +98,26 @@ export const pengaturanSchema = z.object({
   alamat: z.string().trim().max(250),
 });
 
+export const penggunaCreateSchema = z.object({
+  nama: z.string().trim().min(2, 'Nama lengkap minimal 2 karakter').max(120),
+  email: z.string().trim().email('Format email tidak valid').max(160),
+  username: z.string().trim().max(50).optional().or(z.literal('')),
+  password: z.string().min(6, 'Password minimal 6 karakter').max(128),
+  roles: z.array(ROLE_ENUM).min(1, 'Pilih minimal 1 peran untuk akun ini'),
+  guru_id: z.number().int().positive().nullable(),
+  kelas_binaan: z.string().trim().max(40),
+  mapel_ampu: z.string().trim().max(80),
+  is_active: z.boolean(),
+});
+
 export const penggunaUpdateSchema = z.object({
   nama: z.string().trim().min(2, 'Nama minimal 2 karakter').max(120),
+  email: z.string().trim().email('Format email tidak valid').max(160).optional(),
   username: z.string().trim().max(50).optional().or(z.literal('')),
+  password: z
+    .string()
+    .refine((v) => v === '' || v.length >= 6, 'Password baru minimal 6 karakter')
+    .optional(),
   roles: z.array(ROLE_ENUM).min(1, 'Pilih minimal 1 peran untuk akun ini'),
   guru_id: z.number().int().positive().nullable(),
   kelas_binaan: z.string().trim().max(40),

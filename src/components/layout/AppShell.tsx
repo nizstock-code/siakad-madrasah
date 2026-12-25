@@ -55,7 +55,9 @@ export function AppShell({ activePage, onNavigate, children }: AppShellProps) {
         className="relative z-10 lg:ml-[296px] min-h-screen pt-[74px] lg:pt-3.5 px-3.5 sm:px-5 lg:pr-5 pb-10"
       >
         <main className="max-w-[1440px] mx-auto space-y-5 fade-in">
-          <TopBar activePage={activePage} onNavigate={handleNavigate} />
+          {activePage === 'dashboard' && (
+            <TopBar activePage={activePage} onNavigate={handleNavigate} />
+          )}
 
           {lastError && (
             <div className="glass-card rounded-2xl border-[#F43F5E]/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#E11D48] no-print">

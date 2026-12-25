@@ -54,6 +54,8 @@ export interface Pengaturan {
   id: number;
   nama_madrasah: string;
   nsm: string;
+  npsn: string;
+  logo_url: string;
   tahun_ajaran: string;
   semester_aktif: Semester;
   nama_kepala: string;

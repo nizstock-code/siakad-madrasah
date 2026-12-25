@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -13,7 +13,14 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { DEFAULT_PENGATURAN, normalizeRoles, ROLE_META } from '../lib/constants';
-import { getDemoProfiles } from '../lib/demoStore';
+import { getDemoProfiles, loadDemoData } from '../lib/demoStore';
+import {
+  fetchMadrasahBranding,
+  getRememberMe,
+  setRememberMe,
+  type MadrasahBranding,
+} from '../lib/supabase';
+import { MadrasahLogo } from '../components/ui/MadrasahLogo';
 import { SetupGuideModal } from '../components/ui/SetupGuideModal';
 import { ThemeSwitcher } from '../components/ui/ThemeSwitcher';
 
@@ -22,14 +29,54 @@ export function LoginPage() {
   const { showToast } = useToast();
   const demoProfiles = isDemoMode ? getDemoProfiles() : [];
 
+  const [branding, setBranding] = useState<MadrasahBranding>({
+    nama_madrasah: DEFAULT_PENGATURAN.nama_madrasah,
+    nsm: DEFAULT_PENGATURAN.nsm,
+    npsn: DEFAULT_PENGATURAN.npsn,
+    tahun_ajaran: DEFAULT_PENGATURAN.tahun_ajaran,
+    semester_aktif: DEFAULT_PENGATURAN.semester_aktif,
+    alamat: DEFAULT_PENGATURAN.alamat,
+    logo_url: DEFAULT_PENGATURAN.logo_url,
+  });
+
   const [mode, setMode] = useState<'login' | 'reset'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMeState] = useState<boolean>(() => getRememberMe());
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [resetSent, setResetSent] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (isDemoMode) {
+      const p = loadDemoData().pengaturan;
+      setBranding({
+        nama_madrasah: p.nama_madrasah || DEFAULT_PENGATURAN.nama_madrasah,
+        nsm: p.nsm || '',
+        npsn: p.npsn || '',
+        tahun_ajaran: p.tahun_ajaran || DEFAULT_PENGATURAN.tahun_ajaran,
+        semester_aktif: p.semester_aktif === 'Genap' ? 'Genap' : 'Ganjil',
+        alamat: p.alamat || '',
+        logo_url: p.logo_url || '',
+      });
+      return;
+    }
+
+    fetchMadrasahBranding().then((res) => {
+      if (active) setBranding(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isDemoMode]);
+
+  const handleToggleRemember = (checked: boolean) => {
+    setRememberMeState(checked);
+    setRememberMe(checked);
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -46,6 +93,8 @@ export function LoginPage() {
         showToast('Tautan reset kata sandi telah dikirim ke email Anda.', 'info');
         return;
       }
+
+      setRememberMe(rememberMe);
       const { error } = await signIn(email, password);
       if (error) {
         setFormError(error);
@@ -58,7 +107,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+    <div className="min-h-screen flex flex-col items-center justify-center px-4 py-8 sm:p-8 relative overflow-hidden">
       {/* Fluid Bokeh Orbs */}
       <div className="liquid-bg-orbs" aria-hidden="true">
         <div className="liquid-orb liquid-orb-1" />
@@ -71,52 +120,48 @@ export function LoginPage() {
         <ThemeSwitcher variant="header" />
       </div>
 
-      <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 glass-card rounded-[32px] overflow-hidden relative z-10 fade-in">
-        {/* Sisi Kiri: Branding Liquid Glass */}
+      <div className="w-full max-w-[960px] grid grid-cols-1 lg:grid-cols-12 glass-card rounded-[32px] overflow-hidden relative z-10 fade-in border border-white/55 shadow-2xl">
+        {/* Sisi Kiri: Branding Elegan dengan Logo Madrasah */}
         <div
           className="lg:col-span-5 p-7 sm:p-9 text-white flex flex-col justify-between relative overflow-hidden"
           style={{
             background:
-              'linear-gradient(155deg, rgba(139, 92, 246, 0.92) 0%, rgba(99, 102, 241, 0.88) 52%, rgba(6, 182, 212, 0.82) 100%)',
+              'linear-gradient(155deg, rgba(16, 118, 108, 0.94) 0%, rgba(99, 102, 241, 0.9) 54%, rgba(124, 92, 240, 0.92) 100%)',
           }}
         >
-          <div className="absolute -right-14 -bottom-14 w-56 h-56 rounded-full bg-white/15 blur-xl pointer-events-none" />
-          <div className="absolute -left-10 top-10 w-36 h-36 rounded-full bg-cyan-300/20 blur-2xl pointer-events-none" />
+          <div className="absolute -right-16 -bottom-16 w-60 h-60 rounded-full bg-white/15 blur-2xl pointer-events-none" />
+          <div className="absolute -left-12 top-12 w-40 h-40 rounded-full bg-emerald-300/20 blur-2xl pointer-events-none" />
 
-          <div className="relative z-10">
-            <div className="w-14 h-14 rounded-2xl bg-white/25 backdrop-blur-md border border-white/40 flex items-center justify-center shadow-lg mb-5">
-              <svg viewBox="0 0 32 32" className="w-8 h-8 text-white" fill="none" aria-hidden="true">
-                <rect
-                  x="7"
-                  y="7"
-                  width="18"
-                  height="18"
-                  rx="3"
-                  stroke="currentColor"
-                  strokeWidth="2.3"
-                />
-                <rect
-                  x="7"
-                  y="7"
-                  width="18"
-                  height="18"
-                  rx="3"
-                  stroke="currentColor"
-                  strokeWidth="2.3"
-                  transform="rotate(45 16 16)"
-                />
-                <circle cx="16" cy="16" r="2.4" fill="currentColor" />
-              </svg>
+          <div className="relative z-10 flex flex-col items-start">
+            <div className="mb-5 p-1.5 rounded-[22px] bg-white/18 backdrop-blur-md border border-white/35 shadow-xl">
+              <MadrasahLogo
+                logoUrl={branding.logo_url}
+                alt={`Logo ${branding.nama_madrasah}`}
+                sizeClass="w-16 h-16"
+                roundedClass="rounded-[18px]"
+                variant="glass"
+              />
             </div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm border border-white/30 text-[10.5px] font-bold tracking-wider uppercase mb-3">
-              <Sparkles className="w-3 h-3" /> Sistem Informasi Akademik
+
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/18 backdrop-blur-sm border border-white/30 text-[10.5px] font-bold tracking-[0.08em] uppercase mb-3">
+              <Sparkles className="w-3 h-3 text-amber-200" /> Sistem Informasi Akademik
             </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight">
-              {DEFAULT_PENGATURAN.nama_madrasah}
+
+            <h1 className="text-2xl sm:text-[28px] font-extrabold leading-tight tracking-tight">
+              {branding.nama_madrasah}
             </h1>
-            <p className="text-xs sm:text-sm text-white/90 mt-2.5 leading-relaxed">
-              Platform terpadu Multi-Role berbasis Supabase Auth & RBAC untuk Kepala Madrasah, Waka
-              Kurikulum, Waka Kesiswaan, TU/Admin, Wali Kelas, dan Guru.
+
+            {(branding.nsm || branding.npsn) && (
+              <p className="text-[11px] font-mono text-white/80 mt-1.5">
+                {branding.nsm ? `NSM ${branding.nsm}` : ''}
+                {branding.nsm && branding.npsn ? ' • ' : ''}
+                {branding.npsn ? `NPSN ${branding.npsn}` : ''}
+              </p>
+            )}
+
+            <p className="text-xs sm:text-[13px] text-white/90 mt-3 leading-relaxed">
+              Portal akademik terpadu Multi-Role untuk Kepala Madrasah, Waka Kurikulum, Waka
+              Kesiswaan, TU/Admin, Wali Kelas, dan Guru.
             </p>
           </div>
 
@@ -124,7 +169,7 @@ export function LoginPage() {
             <button
               type="button"
               onClick={() => setGuideOpen(true)}
-              className="w-full py-2.5 px-4 rounded-2xl bg-white/20 hover:bg-white/30 backdrop-blur-sm border border-white/30 text-xs font-bold flex items-center justify-between transition cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-2xl bg-white/18 hover:bg-white/28 backdrop-blur-sm border border-white/30 text-xs font-bold flex items-center justify-between transition cursor-pointer"
             >
               <span className="flex items-center gap-2">
                 <span
@@ -138,9 +183,8 @@ export function LoginPage() {
               </span>
               <Database className="w-4 h-4 shrink-0" />
             </button>
-            <p className="text-[11px] text-white/80 text-center">
-              Tahun Ajaran {DEFAULT_PENGATURAN.tahun_ajaran} • Semester{' '}
-              {DEFAULT_PENGATURAN.semester_aktif}
+            <p className="text-[11px] text-white/85 text-center font-semibold">
+              Tahun Ajaran {branding.tahun_ajaran} • Semester {branding.semester_aktif}
             </p>
           </div>
         </div>
@@ -148,12 +192,15 @@ export function LoginPage() {
         {/* Sisi Kanan: Form Supabase Auth */}
         <div className="lg:col-span-7 p-7 sm:p-9 flex flex-col justify-between">
           <div>
-            <h2 className="text-xl sm:text-2xl font-extrabold" style={{ color: 'var(--ink)' }}>
+            <h2
+              className="text-xl sm:text-2xl font-extrabold tracking-tight"
+              style={{ color: 'var(--ink)' }}
+            >
               {mode === 'login' ? 'Masuk ke Portal Akademik' : 'Reset Kata Sandi'}
             </h2>
-            <p className="text-xs mt-1" style={{ color: 'var(--ink-muted)' }}>
+            <p className="text-xs sm:text-[13px] mt-1" style={{ color: 'var(--ink-muted)' }}>
               {mode === 'login'
-                ? 'Gunakan email dan kata sandi akun madrasah yang terdaftar di Supabase Auth.'
+                ? 'Silakan masukkan email dan kata sandi akun madrasah Anda.'
                 : 'Masukkan email terdaftar Anda untuk menerima tautan pemulihan kata sandi.'}
             </p>
 
@@ -180,7 +227,10 @@ export function LoginPage() {
             )}
 
             {(formError || authError) && (
-              <div className="mt-4 p-3.5 rounded-2xl bg-rose-500/12 border border-rose-500/30 text-xs text-rose-600 flex items-start gap-2.5">
+              <div
+                role="alert"
+                className="mt-4 p-3.5 rounded-2xl bg-rose-500/12 border border-rose-500/30 text-xs text-rose-600 flex items-start gap-2.5"
+              >
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span className="leading-relaxed">{formError || authError}</span>
               </div>
@@ -213,9 +263,10 @@ export function LoginPage() {
                     type="email"
                     autoComplete="email"
                     required
+                    spellCheck={false}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama@macendekia.sch.id"
+                    placeholder="nama@manista.sch.id"
                     className="glass-input w-full pl-11 pr-4 py-3 rounded-2xl text-sm"
                   />
                 </div>
@@ -273,6 +324,22 @@ export function LoginPage() {
                 </div>
               )}
 
+              {mode === 'login' && (
+                <label className="flex items-center gap-2.5 text-xs font-semibold cursor-pointer select-none pt-0.5">
+                  <input
+                    id="remember-me"
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => handleToggleRemember(e.target.checked)}
+                    className="w-4 h-4 rounded accent-[var(--brand)]"
+                  />
+                  <span style={{ color: 'var(--ink)' }}>Ingat Saya</span>
+                  <span className="text-[11px]" style={{ color: 'var(--ink-soft)' }}>
+                    (tetap masuk di perangkat ini)
+                  </span>
+                </label>
+              )}
+
               <button
                 type="submit"
                 disabled={submitting || !isConfigured}
@@ -307,8 +374,7 @@ export function LoginPage() {
                 Mode Demo Lokal Aktif (localStorage)
               </div>
               <p className="text-[11px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                Karena kredensial Supabase belum diisi, Anda dapat mencoba seluruh 6 peran (termasuk akun
-                multi-role Guru + Waka / Wali Kelas) secara lokal:
+                Karena kredensial Supabase belum diisi, Anda dapat mencoba seluruh akun peran:
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {demoProfiles.map((dp) => {
@@ -336,10 +402,7 @@ export function LoginPage() {
             </div>
           )}
 
-          <div
-            className="mt-6 pt-5 border-t"
-            style={{ borderColor: 'var(--row-divider)' }}
-          >
+          <div className="mt-6 pt-5 border-t" style={{ borderColor: 'var(--row-divider)' }}>
             <div
               className="flex items-center gap-1.5 text-xs font-extrabold mb-2.5"
               style={{ color: 'var(--ink)' }}
@@ -357,13 +420,17 @@ export function LoginPage() {
                 </span>
               ))}
             </div>
-            <p className="text-[11px] mt-2 leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-              Peran pengguna diambil langsung dari tabel <code className="font-mono">public.pengguna</code>{' '}
-              dan ditegakkan di server database menggunakan PostgreSQL Row Level Security.
-            </p>
           </div>
         </div>
       </div>
+
+      {/* Watermark Elegan */}
+      <footer
+        className="relative z-10 mt-6 text-center text-[11.5px] font-semibold tracking-wide"
+        style={{ color: 'var(--ink-muted)' }}
+      >
+        <span className="opacity-85">Dibuat oleh MA Nurul Islam Tengaran</span>
+      </footer>
 
       <SetupGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>

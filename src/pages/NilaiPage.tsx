@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Plus } from 'lucide-react';
+import { FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
@@ -13,26 +13,48 @@ import { Modal } from '../components/ui/Modal';
 import { RaporModal } from '../components/ui/RaporModal';
 
 export function NilaiPage() {
-  const { profile, canEdit } = useAuth();
-  const { data, scopedSiswa, getSiswaById, insertRow, updateRow, deleteRow } = useData();
+  const { profile, canEdit, hasRole, isDualRole } = useAuth();
+  const { data, scopedSiswa, getSiswaById, getKelasById, insertRow, updateRow, deleteRow } = useData();
   const { showToast } = useToast();
 
   const editable = canEdit('nilai');
+  const [query, setQuery] = useState('');
+  const [filterKelas, setFilterKelas] = useState('');
   const [filterSemester, setFilterSemester] = useState<'' | Semester>('');
   const [filterMapel, setFilterMapel] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Nilai | null>(null);
   const [deleting, setDeleting] = useState<Nilai | null>(null);
   const [raporSiswaId, setRaporSiswaId] = useState<number | null>(null);
+  const [raporSemester, setRaporSemester] = useState<Semester | undefined>(undefined);
   const [saving, setSaving] = useState(false);
 
+  const isGuruOnly =
+    hasRole('guru') &&
+    !isDualRole &&
+    !hasRole('admin') &&
+    !hasRole('waka_kurikulum') &&
+    !hasRole('kepsek') &&
+    !hasRole('wali_kelas');
+
+  const isWaliOnly =
+    hasRole('wali_kelas') &&
+    !hasRole('admin') &&
+    !hasRole('waka_kurikulum') &&
+    !hasRole('kepsek');
+
   const mapelOptions =
-    profile?.role === 'guru' && profile.mapel_ampu ? [profile.mapel_ampu] : [...MAPEL_LIST];
+    isGuruOnly && profile?.mapel_ampu ? [profile.mapel_ampu] : [...MAPEL_LIST];
+
+  const activeSiswaOptions = useMemo(
+    () => scopedSiswa.filter((s) => s.status === 'Aktif'),
+    [scopedSiswa]
+  );
 
   const [form, setForm] = useState({
     siswa_id: '',
     mapel: mapelOptions[0] ?? MAPEL_LIST[0],
-    semester: 'Ganjil' as Semester,
+    semester: data.pengaturan.semester_aktif as Semester,
     tugas: 85,
     uts: 84,
     uas: 88,
@@ -41,30 +63,53 @@ export function NilaiPage() {
 
   const filtered = useMemo(() => {
     const scopedIds = new Set(scopedSiswa.map((s) => s.id));
+    const q = query.trim().toLowerCase();
     return data.nilai.filter((n) => {
       if (
-        profile?.role === 'guru' &&
-        profile.mapel_ampu &&
+        isGuruOnly &&
+        profile?.mapel_ampu &&
         n.mapel.toLowerCase() !== profile.mapel_ampu.toLowerCase()
       ) {
         return false;
       }
-      if (profile?.role === 'wali_kelas' && !scopedIds.has(n.siswa_id)) {
+      if (isWaliOnly && !scopedIds.has(n.siswa_id)) {
         return false;
       }
       if (filterSemester && n.semester !== filterSemester) return false;
       if (filterMapel && n.mapel !== filterMapel) return false;
+
+      const siswa = getSiswaById(n.siswa_id);
+      if (filterKelas && String(siswa?.kelas_id ?? '') !== filterKelas) return false;
+      if (q) {
+        const nama = (siswa?.nama ?? '').toLowerCase();
+        const nis = (siswa?.nis ?? '').toLowerCase();
+        if (!nama.includes(q) && !nis.includes(q) && !n.mapel.toLowerCase().includes(q)) {
+          return false;
+        }
+      }
       return true;
     });
-  }, [data.nilai, profile, scopedSiswa, filterSemester, filterMapel]);
+  }, [
+    data.nilai,
+    profile,
+    scopedSiswa,
+    isGuruOnly,
+    isWaliOnly,
+    filterSemester,
+    filterMapel,
+    filterKelas,
+    query,
+    getSiswaById,
+  ]);
 
   const previewAkhir = calcNilaiAkhir(form.tugas, form.uts, form.uas);
-  const showCatatanField = profile?.role === 'admin' || profile?.role === 'wali_kelas';
+  const showCatatanField = hasRole('admin') || hasRole('wali_kelas') || hasRole('waka_kurikulum');
 
   const openCreate = () => {
     setEditing(null);
+    const defaultSiswa = activeSiswaOptions[0] ?? scopedSiswa[0];
     setForm({
-      siswa_id: scopedSiswa[0] ? String(scopedSiswa[0].id) : '',
+      siswa_id: defaultSiswa ? String(defaultSiswa.id) : '',
       mapel: mapelOptions[0] ?? MAPEL_LIST[0],
       semester: data.pengaturan.semester_aktif,
       tugas: 85,
@@ -89,6 +134,11 @@ export function NilaiPage() {
     setModalOpen(true);
   };
 
+  const openRapor = (siswaId: number, sem: Semester) => {
+    setRaporSiswaId(siswaId);
+    setRaporSemester(sem);
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const parsed = nilaiSchema.safeParse({
@@ -109,10 +159,10 @@ export function NilaiPage() {
     try {
       if (editing) {
         await updateRow('nilai', editing.id, parsed.data);
-        showToast('Nilai berhasil diperbarui.');
+        showToast('Nilai siswa berhasil diperbarui.');
       } else {
         await insertRow('nilai', parsed.data);
-        showToast('Nilai berhasil disimpan.');
+        showToast('Nilai siswa berhasil disimpan.');
       }
       setModalOpen(false);
     } catch (err) {
@@ -142,26 +192,49 @@ export function NilaiPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-[#23213D]">Input Nilai & Rapor</h1>
           <p className="text-sm text-[#6E6D86]">
-            Nilai Akhir dihitung otomatis di PostgreSQL: 30% Tugas + 30% UTS + 40% UAS.
+            Nilai Akhir dihitung otomatis: 30% Tugas + 30% UTS + 40% UAS.
           </p>
         </div>
         {editable && (
           <button
             type="button"
             onClick={openCreate}
-            className="px-5 py-2.5 rounded-full bg-[#846EDE] hover:bg-[#6D58C8] text-white text-xs font-bold shadow-md flex items-center gap-2 self-start"
+            className="btn-brand px-5 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 self-start cursor-pointer"
           >
             <Plus className="w-4 h-4" /> Input Nilai
           </button>
         )}
       </div>
 
-      <div className="soft-card p-5 space-y-4">
-        <div className="flex flex-wrap gap-3">
+      <div className="glass-card p-4 sm:p-5 space-y-4">
+        {/* Filter Bar */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-2.5">
+          <div className="relative sm:col-span-2 lg:w-64">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6E6D86]" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cari nama siswa, NIS, mapel..."
+              className="glass-input w-full pl-9 pr-4 py-2 rounded-full text-xs font-medium"
+            />
+          </div>
+          <select
+            value={filterKelas}
+            onChange={(e) => setFilterKelas(e.target.value)}
+            className="glass-input px-4 py-2 rounded-full text-xs font-bold"
+          >
+            <option value="">Semua Kelas</option>
+            {data.kelas.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.nama_kelas}
+              </option>
+            ))}
+          </select>
           <select
             value={filterSemester}
             onChange={(e) => setFilterSemester(e.target.value as '' | Semester)}
-            className="px-4 py-2 rounded-full bg-[#F3F4FA] text-xs font-bold text-[#6E6D86] outline-none"
+            className="glass-input px-4 py-2 rounded-full text-xs font-bold"
           >
             <option value="">Semua Semester</option>
             <option value="Ganjil">Ganjil</option>
@@ -170,7 +243,7 @@ export function NilaiPage() {
           <select
             value={filterMapel}
             onChange={(e) => setFilterMapel(e.target.value)}
-            className="px-4 py-2 rounded-full bg-[#F3F4FA] text-xs font-bold text-[#6E6D86] outline-none"
+            className="glass-input px-4 py-2 rounded-full text-xs font-bold"
           >
             <option value="">Semua Mata Pelajaran</option>
             {mapelOptions.map((m) => (
@@ -181,11 +254,105 @@ export function NilaiPage() {
           </select>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[740px]">
+        {/* Kartu Mobile Responsif (tidak terpotong di layar HP) */}
+        <div className="md:hidden space-y-3">
+          {filtered.length > 0 ? (
+            filtered.map((n) => {
+              const siswa = getSiswaById(n.siswa_id);
+              const kelas = getKelasById(siswa?.kelas_id);
+              const akhir = Number(n.nilai_akhir ?? calcNilaiAkhir(n.tugas, n.uts, n.uas));
+              const pred = getPredikat(akhir);
+              return (
+                <div
+                  key={n.id}
+                  className="p-4 rounded-2xl border space-y-3"
+                  style={{
+                    background: 'var(--surface-subtle)',
+                    borderColor: 'var(--row-divider)',
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-extrabold text-sm text-[#23213D] leading-snug truncate">
+                        {siswa ? siswa.nama : 'Siswa'}
+                      </div>
+                      <div className="text-[11px] text-[#6E6D86] mt-0.5">
+                        {kelas ? `${kelas.nama_kelas} • ` : ''}
+                        {n.mapel} • Sem {n.semester}
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${getPredikatBadgeClass(
+                        pred
+                      )}`}
+                    >
+                      {pred}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1.5 text-center">
+                    <div className="rounded-xl py-1.5 px-1 bg-white/55 border border-[var(--row-divider)]">
+                      <div className="text-[9.5px] font-bold uppercase text-[#6E6D86]">Tugas</div>
+                      <div className="text-xs font-extrabold tabular-nums text-[#23213D]">{n.tugas}</div>
+                    </div>
+                    <div className="rounded-xl py-1.5 px-1 bg-white/55 border border-[var(--row-divider)]">
+                      <div className="text-[9.5px] font-bold uppercase text-[#6E6D86]">UTS</div>
+                      <div className="text-xs font-extrabold tabular-nums text-[#23213D]">{n.uts}</div>
+                    </div>
+                    <div className="rounded-xl py-1.5 px-1 bg-white/55 border border-[var(--row-divider)]">
+                      <div className="text-[9.5px] font-bold uppercase text-[#6E6D86]">UAS</div>
+                      <div className="text-xs font-extrabold tabular-nums text-[#23213D]">{n.uas}</div>
+                    </div>
+                    <div className="rounded-xl py-1.5 px-1 bg-[#EFEAFF] border border-[var(--brand)]/20">
+                      <div className="text-[9.5px] font-bold uppercase text-[#6D58C8]">Akhir</div>
+                      <div className="text-xs font-extrabold tabular-nums text-[#6D58C8]">{akhir}</div>
+                    </div>
+                  </div>
+
+                  <div className={`grid gap-2 ${editable ? 'grid-cols-3' : 'grid-cols-1'}`}>
+                    <button
+                      type="button"
+                      onClick={() => openRapor(n.siswa_id, n.semester)}
+                      className="py-2 rounded-xl bg-[#E6FAF2] text-[#059669] text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5" /> Rapor
+                    </button>
+                    {editable && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openEdit(n)}
+                          className="py-2 rounded-xl bg-[#E7F1FF] text-[#2563EB] text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleting(n)}
+                          className="py-2 rounded-xl bg-[#FFEBE5] text-[#E05A40] text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Hapus
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <EmptyState title="Belum ada data nilai" />
+          )}
+        </div>
+
+        {/* Tabel Desktop dengan Horizontal Scroll Mulus */}
+        <div
+          className="hidden md:block overflow-x-auto rounded-2xl border"
+          style={{ borderColor: 'var(--row-divider)' }}
+        >
+          <table className="frosted-table w-full text-left border-collapse min-w-[780px]">
             <thead>
-              <tr className="text-[11px] uppercase text-[#6E6D86] border-b border-[#F0F0F7]">
-                <th className="py-3 px-4 font-bold">Siswa</th>
+              <tr className="text-[11px] uppercase text-[#6E6D86]">
+                <th className="py-3 px-4 font-bold">Siswa / Kelas</th>
                 <th className="py-3 px-4 font-bold">Mapel</th>
                 <th className="py-3 px-4 font-bold text-center">Sem</th>
                 <th className="py-3 px-4 font-bold text-center">Tugas</th>
@@ -196,16 +363,22 @@ export function NilaiPage() {
                 <th className="py-3 px-4 font-bold text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F4F4FA] text-sm">
+            <tbody className="text-sm">
               {filtered.length > 0 ? (
                 filtered.map((n) => {
                   const siswa = getSiswaById(n.siswa_id);
+                  const kelas = getKelasById(siswa?.kelas_id);
                   const akhir = Number(n.nilai_akhir ?? calcNilaiAkhir(n.tugas, n.uts, n.uas));
                   const pred = getPredikat(akhir);
                   return (
-                    <tr key={n.id} className="hover:bg-[#F9F9FE]">
-                      <td className="py-3 px-4 font-bold text-[#23213D]">
-                        {siswa ? siswa.nama : 'Siswa'}
+                    <tr key={n.id}>
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-[#23213D]">
+                          {siswa ? siswa.nama : 'Siswa'}
+                        </div>
+                        <div className="text-[11px] text-[#6E6D86]">
+                          {kelas ? kelas.nama_kelas : '-'} • NIS {siswa?.nis ?? '-'}
+                        </div>
                       </td>
                       <td className="py-3 px-4">{n.mapel}</td>
                       <td className="py-3 px-4 text-center text-xs text-[#6E6D86]">
@@ -227,8 +400,8 @@ export function NilaiPage() {
                       <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => setRaporSiswaId(n.siswa_id)}
-                          className="px-2.5 py-1.5 rounded-xl bg-[#E6FAF2] text-[#059669] text-xs font-bold"
+                          onClick={() => openRapor(n.siswa_id, n.semester)}
+                          className="px-2.5 py-1.5 rounded-xl bg-[#E6FAF2] text-[#059669] text-xs font-bold hover:brightness-95 cursor-pointer"
                         >
                           Rapor
                         </button>
@@ -237,14 +410,14 @@ export function NilaiPage() {
                             <button
                               type="button"
                               onClick={() => openEdit(n)}
-                              className="px-2.5 py-1.5 rounded-xl bg-[#E7F1FF] text-[#2563EB] text-xs font-bold"
+                              className="px-2.5 py-1.5 rounded-xl bg-[#E7F1FF] text-[#2563EB] text-xs font-bold hover:brightness-95 cursor-pointer"
                             >
                               Edit
                             </button>
                             <button
                               type="button"
                               onClick={() => setDeleting(n)}
-                              className="px-2.5 py-1.5 rounded-xl bg-[#FFEBE5] text-[#E05A40] text-xs font-bold"
+                              className="px-2.5 py-1.5 rounded-xl bg-[#FFEBE5] text-[#E05A40] text-xs font-bold hover:brightness-95 cursor-pointer"
                             >
                               Hapus
                             </button>
@@ -279,23 +452,23 @@ export function NilaiPage() {
               disabled={editing !== null}
               value={form.siswa_id}
               onChange={(e) => setForm({ ...form, siswa_id: e.target.value })}
-              className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm outline-none disabled:opacity-70"
+              className="glass-input w-full px-4 py-2.5 rounded-2xl text-sm disabled:opacity-70"
             >
-              {scopedSiswa.map((s) => (
+              {(editing ? scopedSiswa : activeSiswaOptions).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.nama} ({s.nis})
                 </option>
               ))}
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-[#6E6D86] mb-1">Mata Pelajaran</label>
               <select
                 disabled={editing !== null}
                 value={form.mapel}
                 onChange={(e) => setForm({ ...form, mapel: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm outline-none disabled:opacity-70"
+                className="glass-input w-full px-4 py-2.5 rounded-2xl text-sm disabled:opacity-70"
               >
                 {mapelOptions.map((m) => (
                   <option key={m} value={m}>
@@ -310,7 +483,7 @@ export function NilaiPage() {
                 disabled={editing !== null}
                 value={form.semester}
                 onChange={(e) => setForm({ ...form, semester: e.target.value as Semester })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm outline-none disabled:opacity-70"
+                className="glass-input w-full px-4 py-2.5 rounded-2xl text-sm disabled:opacity-70"
               >
                 <option value="Ganjil">Ganjil</option>
                 <option value="Genap">Genap</option>
@@ -327,7 +500,7 @@ export function NilaiPage() {
                 required
                 value={form.tugas}
                 onChange={(e) => setForm({ ...form, tugas: Number(e.target.value) })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm outline-none tabular-nums"
+                className="glass-input w-full px-3 sm:px-4 py-2.5 rounded-2xl text-sm tabular-nums"
               />
             </div>
             <div>
@@ -339,7 +512,7 @@ export function NilaiPage() {
                 required
                 value={form.uts}
                 onChange={(e) => setForm({ ...form, uts: Number(e.target.value) })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm outline-none tabular-nums"
+                className="glass-input w-full px-3 sm:px-4 py-2.5 rounded-2xl text-sm tabular-nums"
               />
             </div>
             <div>
@@ -351,7 +524,7 @@ export function NilaiPage() {
                 required
                 value={form.uas}
                 onChange={(e) => setForm({ ...form, uas: Number(e.target.value) })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm outline-none tabular-nums"
+                className="glass-input w-full px-3 sm:px-4 py-2.5 rounded-2xl text-sm tabular-nums"
               />
             </div>
           </div>
@@ -372,7 +545,7 @@ export function NilaiPage() {
                 value={form.catatan_wali}
                 onChange={(e) => setForm({ ...form, catatan_wali: e.target.value })}
                 placeholder="Catatan perkembangan siswa..."
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm outline-none"
+                className="glass-input w-full px-4 py-2.5 rounded-2xl text-sm"
               />
             </div>
           )}
@@ -381,14 +554,14 @@ export function NilaiPage() {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-5 py-2.5 rounded-full bg-[#F3F4FA] text-[#6E6D86] text-xs font-bold"
+              className="glass-pill px-5 py-2.5 rounded-full text-xs font-bold cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2.5 rounded-full bg-[#846EDE] hover:bg-[#6D58C8] text-white text-xs font-bold shadow-md disabled:opacity-60"
+              className="btn-brand px-5 py-2.5 rounded-full text-xs font-bold disabled:opacity-60 cursor-pointer"
             >
               {saving ? 'Menyimpan...' : 'Simpan Nilai'}
             </button>
@@ -396,7 +569,11 @@ export function NilaiPage() {
         </form>
       </Modal>
 
-      <RaporModal siswaId={raporSiswaId} onClose={() => setRaporSiswaId(null)} />
+      <RaporModal
+        siswaId={raporSiswaId}
+        initialSemester={raporSemester}
+        onClose={() => setRaporSiswaId(null)}
+      />
 
       <ConfirmDialog
         open={deleting !== null}

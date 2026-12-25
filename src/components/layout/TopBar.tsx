@@ -25,7 +25,7 @@ interface TopBarProps {
 }
 
 export function TopBar({ activePage, onNavigate }: TopBarProps) {
-  const { profile, hasMenu, canEdit, isPreviewingRole, effectiveRole, setViewRole } = useAuth();
+  const { profile, hasMenu, canEdit, isPreviewingRole, setViewRole } = useAuth();
   const { data, scopedSiswa, todayISO, getKelasById, getAbsensiStats } = useData();
 
   const [query, setQuery] = useState('');
@@ -103,11 +103,10 @@ export function TopBar({ activePage, onNavigate }: TopBarProps) {
     return `${days[d.getDay()]}, ${formatTanggalIndo(todayISO)}`;
   }, [todayISO]);
 
-  const firstName = useMemo(() => {
-    if (!profile) return 'ADMIN';
-    if (effectiveRole === 'admin') return 'ADMIN';
-    return (profile.nama || 'Pengguna').split(' ')[0].toUpperCase();
-  }, [profile, effectiveRole]);
+  const fullDisplayName = useMemo(() => {
+    const raw = (profile?.nama || '').trim();
+    return raw || 'Pengguna';
+  }, [profile]);
 
   const go = (page: MenuKey) => {
     setSearchOpen(false);
@@ -128,7 +127,7 @@ export function TopBar({ activePage, onNavigate }: TopBarProps) {
               className="text-lg sm:text-[22px] font-extrabold tracking-tight leading-tight"
               style={{ color: 'var(--ink)' }}
             >
-              Selamat Bertugas, {firstName}!
+              Selamat Datang, {fullDisplayName}
             </h1>
             <Sparkles className="w-5 h-5 shrink-0" style={{ color: 'var(--accent-gold)' }} />
             {isPreviewingRole && (

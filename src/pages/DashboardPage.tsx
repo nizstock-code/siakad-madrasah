@@ -836,7 +836,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       {isDualRole && roleTab === 'mengajar' ? (
         <div className="space-y-5">
           {renderTeachingSchedulePanel('Jadwal Mengajar & Jurnal Saya')}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
             <KpiCard
               variant={1}
               icon={BookOpen}
@@ -876,8 +876,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           {isPureGuru && renderTeachingSchedulePanel('Jadwal Mengajar Hari Ini')}
           {renderJabatanHighlightStrip()}
 
-          {/* 4 Kartu Metrik Transparan Bercahaya */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          {/* 4 Kartu Metrik Transparan Bercahaya (2 kolom padat di HP) */}
+          <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
             <KpiCard
               variant={1}
               icon={Users}

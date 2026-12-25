@@ -367,11 +367,14 @@ export const MENU_GROUPS: MenuGroup[] = [
 
 export const DEFAULT_PENGATURAN: Pengaturan = {
   id: 1,
-  nama_madrasah: import.meta.env.VITE_SCHOOL_NAME || 'MA Cendekia Nusantara',
+  nama_madrasah: import.meta.env.VITE_SCHOOL_NAME || 'MA Nurul Islam Tengaran',
   nsm: '131234040001',
+  npsn: '',
+  logo_url: '',
   tahun_ajaran: import.meta.env.VITE_TAHUN_AJARAN || '2026/2027',
   semester_aktif: import.meta.env.VITE_SEMESTER === 'Genap' ? 'Genap' : 'Ganjil',
-  nama_kepala: 'Dr. H. Ahmad Fauzi, M.Pd.I',
+  nama_kepala: 'Nurhadi Susilo, M.Pd.',
   nip_kepala: '19750812 200501 1 003',
-  alamat: 'Jl. Pendidikan Islam No. 12, Yogyakarta',
+  alamat:
+    'Jl. Salatiga–Solo Km 8, Kaligandu, RT 11/RW 03, Klero (Karangduren), Kec. Tengaran, Kabupaten Semarang, Jawa Tengah 50775',
 };

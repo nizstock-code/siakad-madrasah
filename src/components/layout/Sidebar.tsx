@@ -30,6 +30,7 @@ import {
 } from '../../lib/constants';
 import type { MenuKey, RoleKey } from '../../types/database';
 import { ThemeSwitcher } from '../ui/ThemeSwitcher';
+import { MadrasahLogo } from '../ui/MadrasahLogo';
 
 const ICON_MAP: Record<MenuDef['icon'], LucideIcon> = {
   'layout-dashboard': LayoutDashboard,
@@ -73,40 +74,6 @@ interface SidebarProps {
   onLogout: () => void;
 }
 
-function MadrasahLogo() {
-  return (
-    <div
-      className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
-      style={{
-        background: 'linear-gradient(135deg, rgba(167,139,250,0.95) 0%, rgba(34,211,238,0.88) 100%)',
-      }}
-    >
-      <svg viewBox="0 0 32 32" className="w-6 h-6 text-white" fill="none" aria-hidden="true">
-        <rect
-          x="8"
-          y="8"
-          width="16"
-          height="16"
-          rx="2.5"
-          stroke="currentColor"
-          strokeWidth="2.2"
-        />
-        <rect
-          x="8"
-          y="8"
-          width="16"
-          height="16"
-          rx="2.5"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          transform="rotate(45 16 16)"
-        />
-        <circle cx="16" cy="16" r="2.2" fill="currentColor" />
-      </svg>
-    </div>
-  );
-}
-
 export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: SidebarProps) {
   const {
     profile,
@@ -126,8 +93,7 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
   const allowedMenus = new Set(getCombinedMenus(effectiveRoles));
   const initial = (profile.nama || 'U').charAt(0).toUpperCase();
   const absStats = getAbsensiStats(scopedSiswa);
-  const greetingName =
-    effectiveRole === 'admin' ? 'ADMIN' : (profile.nama || 'User').split(' ')[0];
+  const greetingName = (profile.nama || 'Pengguna').trim();
   const roleLabelSummary =
     effectiveRoles.length > 1
       ? `${meta.label} +${effectiveRoles.length - 1}`
@@ -153,7 +119,13 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
 
         {/* Brand Header */}
         <div className="flex items-center gap-3 px-1.5 pt-1">
-          <MadrasahLogo />
+          <MadrasahLogo
+            logoUrl={data.pengaturan.logo_url}
+            alt={`Logo ${data.pengaturan.nama_madrasah}`}
+            sizeClass="w-10 h-10"
+            roundedClass="rounded-2xl"
+            variant="brand"
+          />
           <div className="min-w-0">
             <div
               className="text-[15px] font-extrabold tracking-tight leading-tight"
@@ -165,7 +137,7 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
               className="text-[11px] font-semibold truncate"
               style={{ color: 'var(--sidebar-muted)' }}
             >
-              {data.pengaturan.nama_madrasah.replace(/^MA\s+/i, '') || 'Cendekia Nusantara'}
+              {data.pengaturan.nama_madrasah.replace(/^MA\s+/i, '') || 'Nurul Islam Tengaran'}
             </div>
           </div>
         </div>

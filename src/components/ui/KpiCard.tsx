@@ -30,7 +30,7 @@ export function KpiCard({
     <Component
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`text-left w-full rounded-[26px] p-5 border transition-all duration-200 relative overflow-hidden group ${
+      className={`text-left w-full rounded-[20px] sm:rounded-[26px] p-3.5 sm:p-5 border transition-all duration-200 relative overflow-hidden group ${
         onClick ? 'cursor-pointer hover:-translate-y-0.5' : ''
       }`}
       style={{
@@ -43,30 +43,30 @@ export function KpiCard({
     >
       {/* Subtle diagonal shimmer highlight */}
       <div
-        className="pointer-events-none absolute -top-10 -right-10 w-28 h-28 rounded-full opacity-45 blur-2xl transition-opacity group-hover:opacity-70"
+        className="pointer-events-none absolute -top-10 -right-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full opacity-45 blur-2xl transition-opacity group-hover:opacity-70"
         style={{ background: iconGlow }}
       />
 
-      <div className="relative z-10 flex items-start gap-4">
+      <div className="relative z-10 flex items-center sm:items-start gap-2.5 sm:gap-4">
         <div
-          className="w-13 h-13 rounded-[18px] text-white flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105"
+          className="w-10 h-10 sm:w-13 sm:h-13 rounded-[14px] sm:rounded-[18px] text-white flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105"
           style={{
             background: iconGradient,
-            boxShadow: `0 12px 24px -8px ${iconGlow}`,
+            boxShadow: `0 10px 20px -8px ${iconGlow}`,
           }}
         >
-          <Icon className="w-6 h-6" />
+          <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
         </div>
 
         <div className="min-w-0 flex-1">
           <div
-            className="text-xs font-bold truncate"
+            className="text-[11px] sm:text-xs font-bold leading-tight truncate"
             style={{ color: 'var(--ink-muted)' }}
           >
             {title}
           </div>
           <div
-            className="text-[28px] sm:text-[31px] font-extrabold leading-tight tracking-tight mt-0.5 tabular-nums"
+            className="text-xl sm:text-[31px] font-extrabold leading-tight tracking-tight mt-0.5 tabular-nums"
             style={{ color: 'var(--ink)' }}
           >
             {value}
@@ -75,14 +75,14 @@ export function KpiCard({
       </div>
 
       <div
-        className="relative z-10 mt-3.5 pt-2.5 border-t flex items-center gap-1.5 text-[11.5px] font-semibold truncate"
+        className="relative z-10 mt-2.5 sm:mt-3.5 pt-2 sm:pt-2.5 border-t flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11.5px] font-semibold truncate"
         style={{
           borderColor: 'var(--row-divider)',
           color: 'var(--ink-muted)',
         }}
       >
         {highlight && (
-          <span className="font-extrabold tabular-nums" style={{ color: highlightColor }}>
+          <span className="font-extrabold tabular-nums shrink-0" style={{ color: highlightColor }}>
             {highlight}
           </span>
         )}

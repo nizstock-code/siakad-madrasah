@@ -2,6 +2,7 @@ import { Menu } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { ThemeSwitcher } from '../ui/ThemeSwitcher';
+import { MadrasahLogo } from '../ui/MadrasahLogo';
 
 interface MobileHeaderProps {
   onOpenMenu: () => void;
@@ -23,6 +24,13 @@ export function MobileHeader({ onOpenMenu }: MobileHeaderProps) {
         >
           <Menu className="w-5 h-5" style={{ color: 'var(--brand)' }} />
         </button>
+        <MadrasahLogo
+          logoUrl={data.pengaturan.logo_url}
+          alt={`Logo ${data.pengaturan.nama_madrasah}`}
+          sizeClass="w-8 h-8"
+          roundedClass="rounded-xl"
+          variant="brand"
+        />
         <div className="min-w-0">
           <div
             className="font-extrabold text-sm leading-tight truncate"
