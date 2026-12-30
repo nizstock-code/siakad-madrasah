@@ -180,6 +180,13 @@ export interface AbsensiGuru {
   updated_at?: string;
 }
 
+export interface NilaiLingkupMateri {
+  id: string;
+  kode: string;
+  nama: string;
+  nilai: number | null;
+}
+
 export interface Nilai {
   id: number;
   siswa_id: number;
@@ -188,6 +195,8 @@ export interface Nilai {
   tugas: number;
   uts: number;
   uas: number;
+  nilai_lm?: NilaiLingkupMateri[];
+  nilai_sas?: number | null;
   nilai_akhir: number;
   catatan_wali: string;
   created_by?: string | null;

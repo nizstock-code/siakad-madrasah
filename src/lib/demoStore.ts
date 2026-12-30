@@ -9,7 +9,7 @@ import {
 } from './masterSchedule2026';
 import type { AcademicDataState, Pengguna } from '../types/database';
 
-const DATA_KEY = 'siakad-ma-demo-data-v5';
+const DATA_KEY = 'siakad-ma-demo-data-v6';
 const SESSION_KEY = 'siakad-ma-demo-user-id';
 
 export function buildDemoSeed(): AcademicDataState {
@@ -46,17 +46,92 @@ export function buildDemoSeed(): AcademicDataState {
     ],
     jurnal_mengajar: [],
     absensi_guru: [
-      { id: 1, tanggal: today, guru_id: 2, jam_masuk: '07:05', status: 'Hadir', keterangan: 'Tepat waktu' },
-      { id: 2, tanggal: today, guru_id: 4, jam_masuk: '07:10', status: 'Hadir', keterangan: 'Tepat waktu' },
-      { id: 3, tanggal: today, guru_id: 6, jam_masuk: '07:02', status: 'Hadir', keterangan: 'Tepat waktu' },
-      { id: 4, tanggal: today, guru_id: 13, jam_masuk: '07:12', status: 'Hadir', keterangan: 'Tepat waktu' },
+      { id: 1, tanggal: today, guru_id: 2, jam_masuk: '07:48', status: 'Hadir', keterangan: 'Otomatis dari Jurnal Mengajar (Nahwu)' },
+      { id: 2, tanggal: today, guru_id: 4, jam_masuk: '07:52', status: 'Hadir', keterangan: 'Otomatis dari Jurnal Mengajar (Bahasa Indonesia)' },
+      { id: 3, tanggal: today, guru_id: 6, jam_masuk: '07:46', status: 'Hadir', keterangan: 'Otomatis dari Jurnal Mengajar (Matematika)' },
+      { id: 4, tanggal: today, guru_id: 13, jam_masuk: '07:55', status: 'Hadir', keterangan: 'Otomatis dari Jurnal Mengajar (SKI)' },
     ],
     nilai: [
-      { id: 1, siswa_id: 19, mapel: 'Matematika', semester: 'Ganjil', tugas: 90, uts: 88, uas: 92, nilai_akhir: 90.2, catatan_wali: 'Sangat tekun dan aktif membantu teman.' },
-      { id: 2, siswa_id: 20, mapel: 'Matematika', semester: 'Ganjil', tugas: 95, uts: 92, uas: 96, nilai_akhir: 94.5, catatan_wali: 'Prestasi akademik sangat membanggakan.' },
-      { id: 3, siswa_id: 21, mapel: 'Matematika', semester: 'Ganjil', tugas: 80, uts: 78, uas: 84, nilai_akhir: 81.0, catatan_wali: 'Perlu menjaga kesehatan dan konsistensi belajar.' },
-      { id: 4, siswa_id: 1, mapel: 'Bahasa Indonesia', semester: 'Ganjil', tugas: 88, uts: 86, uas: 90, nilai_akhir: 88.2, catatan_wali: '' },
-      { id: 5, siswa_id: 2, mapel: 'Nahwu', semester: 'Ganjil', tugas: 92, uts: 90, uas: 94, nilai_akhir: 92.2, catatan_wali: '' },
+      {
+        id: 1,
+        siswa_id: 19,
+        mapel: 'Matematika',
+        semester: 'Ganjil',
+        tugas: 90,
+        uts: 88,
+        uas: 92,
+        nilai_lm: [
+          { id: 'lm-1', kode: 'LM 1', nama: 'Limit Fungsi', nilai: 90 },
+          { id: 'lm-2', kode: 'LM 2', nama: 'Turunan Fungsi', nilai: 88 },
+        ],
+        nilai_sas: 92,
+        nilai_akhir: 90.5,
+        catatan_wali: 'Sangat tekun dan aktif membantu teman.',
+      },
+      {
+        id: 2,
+        siswa_id: 20,
+        mapel: 'Matematika',
+        semester: 'Ganjil',
+        tugas: 95,
+        uts: 92,
+        uas: 96,
+        nilai_lm: [
+          { id: 'lm-1', kode: 'LM 1', nama: 'Limit Fungsi', nilai: 95 },
+          { id: 'lm-2', kode: 'LM 2', nama: 'Turunan Fungsi', nilai: 92 },
+        ],
+        nilai_sas: 96,
+        nilai_akhir: 94.75,
+        catatan_wali: 'Prestasi akademik sangat membanggakan.',
+      },
+      {
+        id: 3,
+        siswa_id: 21,
+        mapel: 'Matematika',
+        semester: 'Ganjil',
+        tugas: 80,
+        uts: 78,
+        uas: 84,
+        nilai_lm: [
+          { id: 'lm-1', kode: 'LM 1', nama: 'Limit Fungsi', nilai: 80 },
+          { id: 'lm-2', kode: 'LM 2', nama: 'Turunan Fungsi', nilai: 78 },
+        ],
+        nilai_sas: 84,
+        nilai_akhir: 81.5,
+        catatan_wali: 'Perlu menjaga kesehatan dan konsistensi belajar.',
+      },
+      {
+        id: 4,
+        siswa_id: 1,
+        mapel: 'Bahasa Indonesia',
+        semester: 'Ganjil',
+        tugas: 88,
+        uts: 86,
+        uas: 90,
+        nilai_lm: [
+          { id: 'lm-1', kode: 'LM 1', nama: 'Teks Laporan Hasil Observasi', nilai: 88 },
+          { id: 'lm-2', kode: 'LM 2', nama: 'Teks Anekdot', nilai: 86 },
+        ],
+        nilai_sas: 90,
+        nilai_akhir: 88.5,
+        catatan_wali: '',
+      },
+      {
+        id: 5,
+        siswa_id: 2,
+        mapel: 'Nahwu',
+        semester: 'Ganjil',
+        tugas: 92,
+        uts: 90,
+        uas: 94,
+        nilai_lm: [
+          { id: 'lm-1', kode: 'LM 1', nama: "I'rab & Tanda-tandanya", nilai: 92 },
+          { id: 'lm-2', kode: 'LM 2', nama: 'Mubtada & Khabar', nilai: 90 },
+        ],
+        nilai_sas: 94,
+        nilai_akhir: 92.5,
+        catatan_wali: '',
+      },
     ],
     kesiswaan: [
       { id: 1, siswa_id: 20, jenis: 'Prestasi', kategori: 'Akademik', poin: 25, tanggal: today, keterangan: 'Juara 1 KSM Matematika Tingkat Provinsi', status_verifikasi: 'Terverifikasi' },

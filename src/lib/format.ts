@@ -1,3 +1,5 @@
+import type { NilaiLingkupMateri } from '../types/database';
+
 const TIMEZONE = 'Asia/Jakarta';
 
 /** Mengembalikan tanggal hari ini format YYYY-MM-DD dalam zona waktu WIB (Asia/Jakarta). */
@@ -9,6 +11,42 @@ export function getTodayISO(): string {
     day: '2-digit',
   });
   return formatter.format(new Date());
+}
+
+/** Mengembalikan jumlah menit sejak 00:00 pada zona waktu WIB (Asia/Jakarta). */
+export function getNowWibMinutes(date: Date = new Date()): number {
+  const timeStr = new Intl.DateTimeFormat('en-GB', {
+    timeZone: TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+  const [hStr, mStr] = timeStr.split(':');
+  const h = Number(hStr) % 24;
+  const m = Number(mStr) || 0;
+  return h * 60 + m;
+}
+
+/** Mengembalikan waktu WIB saat ini dalam format "HH:MM" (contoh: "08:15"). */
+export function getNowWibTimeString(date: Date = new Date()): string {
+  const timeStr = new Intl.DateTimeFormat('en-GB', {
+    timeZone: TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+  const [hStr, mStr] = timeStr.split(':');
+  const h = String(Number(hStr) % 24).padStart(2, '0');
+  const m = String(Number(mStr) || 0).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+/** Memformat jumlah menit menjadi "HH.MM" (contoh: 465 -> "07.45"). */
+export function formatMinutesDot(totalMinutes: number): string {
+  const normalized = ((Math.floor(totalMinutes) % 1440) + 1440) % 1440;
+  const h = String(Math.floor(normalized / 60)).padStart(2, '0');
+  const m = String(normalized % 60).padStart(2, '0');
+  return `${h}.${m}`;
 }
 
 /** Format tanggal YYYY-MM-DD menjadi "23 Des 2026". */
@@ -65,6 +103,45 @@ export function calcNilaiAkhir(tugas: number, uts: number, uas: number): number 
   return Math.round((t * 0.3 + u1 * 0.3 + u2 * 0.4) * 100) / 100;
 }
 
+/** Perhitungan nilai akhir standar RDM Kurikulum Merdeka (rata-rata Sumatif LM & SAS). */
+export function calcNilaiRdm(
+  lmList: NilaiLingkupMateri[],
+  sas: number | null | undefined
+): { avgLm: number | null; nilaiAkhir: number; predikat: string; hasScore: boolean } {
+  const validLm = (lmList || [])
+    .map((item) => item.nilai)
+    .filter((v): v is number => typeof v === 'number' && !Number.isNaN(v));
+
+  const avgLm =
+    validLm.length > 0
+      ? Math.round((validLm.reduce((sum, v) => sum + v, 0) / validLm.length) * 100) / 100
+      : null;
+
+  const hasSas = typeof sas === 'number' && !Number.isNaN(sas);
+  const cleanSas = hasSas ? Math.round(sas * 100) / 100 : null;
+
+  let nilaiAkhir = 0;
+  let hasScore = false;
+
+  if (avgLm !== null && cleanSas !== null) {
+    nilaiAkhir = Math.round(((avgLm + cleanSas) / 2) * 100) / 100;
+    hasScore = true;
+  } else if (avgLm !== null) {
+    nilaiAkhir = avgLm;
+    hasScore = true;
+  } else if (cleanSas !== null) {
+    nilaiAkhir = cleanSas;
+    hasScore = true;
+  }
+
+  return {
+    avgLm,
+    nilaiAkhir,
+    predikat: hasScore ? getPredikat(nilaiAkhir) : '-',
+    hasScore,
+  };
+}
+
 export function getPredikat(nilai: number | string | null | undefined): string {
   const v = Number(nilai);
   if (nilai === null || nilai === undefined || Number.isNaN(v)) return '-';
@@ -72,6 +149,22 @@ export function getPredikat(nilai: number | string | null | undefined): string {
   if (v >= 80) return 'B';
   if (v >= 70) return 'C';
   return 'D';
+}
+
+export function getPredikatDeskripsi(predikat: string, mapel?: string): string {
+  const suffix = mapel ? ` pada mata pelajaran ${mapel}` : '';
+  switch (predikat) {
+    case 'A':
+      return `Sangat Baik${suffix}`;
+    case 'B':
+      return `Baik${suffix}`;
+    case 'C':
+      return `Cukup${suffix}`;
+    case 'D':
+      return `Perlu Bimbingan${suffix}`;
+    default:
+      return '-';
+  }
 }
 
 export function getPredikatBadgeClass(predikat: string): string {

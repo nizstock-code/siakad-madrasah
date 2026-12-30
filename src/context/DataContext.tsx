@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { DEFAULT_PENGATURAN, getPrimaryRole, normalizeRoles } from '../lib/constants';
 import { loadDemoData, saveDemoData } from '../lib/demoStore';
-import { calcNilaiAkhir, getTodayISO } from '../lib/format';
+import { calcNilaiAkhir, calcNilaiRdm, getNowWibTimeString, getTodayISO } from '../lib/format';
 import { requireSupabase, supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
@@ -19,9 +19,11 @@ import type {
   Guru,
   Jadwal,
   Kelas,
+  NilaiLingkupMateri,
   Pengaturan,
   Pengguna,
   RoleKey,
+  Semester,
   Siswa,
 } from '../types/database';
 
@@ -34,6 +36,19 @@ interface AbsensiStats {
   terlambat: number;
   nonHadir: number;
   totalRec: number;
+}
+
+export interface UpsertNilaiBatchRow {
+  siswa_id: number;
+  mapel: string;
+  semester: Semester;
+  tugas: number;
+  uts: number;
+  uas: number;
+  nilai_lm: NilaiLingkupMateri[];
+  nilai_sas: number | null;
+  nilai_akhir: number;
+  catatan_wali: string;
 }
 
 interface DataContextValue {
@@ -78,6 +93,7 @@ interface DataContextValue {
       keterangan: string;
     }>
   ) => Promise<void>;
+  upsertNilaiBatch: (rows: UpsertNilaiBatchRow[]) => Promise<void>;
   getKelasById: (id: number | null | undefined) => Kelas | null;
   getSiswaById: (id: number | null | undefined) => Siswa | null;
   getGuruById: (id: number | null | undefined) => Guru | null;
@@ -247,21 +263,67 @@ export function DataProvider({ children }: { children: ReactNode }) {
       payload: T
     ) => {
       const clean: Record<string, unknown> = { ...payload };
-      if (table === 'nilai') {
-        delete clean.nilai_akhir;
-      }
 
       if (isDemoMode) {
         mutateDemo((prev) => {
           const list = [...(prev[table] as unknown as Array<Record<string, unknown>>)];
           const row: Record<string, unknown> = { ...clean, id: nextId(list as Array<{ id: number }>) };
           if (table === 'nilai') {
-            row.nilai_akhir = calcNilaiAkhir(Number(row.tugas), Number(row.uts), Number(row.uas));
+            if (Array.isArray(row.nilai_lm) || row.nilai_sas !== undefined) {
+              row.nilai_akhir = calcNilaiRdm(
+                (row.nilai_lm as NilaiLingkupMateri[]) ?? [],
+                row.nilai_sas as number | null | undefined
+              ).nilaiAkhir;
+            } else {
+              row.nilai_akhir = calcNilaiAkhir(Number(row.tugas), Number(row.uts), Number(row.uas));
+            }
           }
           if (table === 'kelas' || table === 'guru' || table === 'siswa') {
             row.is_active = row.is_active ?? true;
           }
-          return { ...prev, [table]: [row, ...list] };
+
+          let nextAbsensiGuru = prev.absensi_guru;
+          if (table === 'jurnal_mengajar') {
+            const guruName = String(row.guru_nama ?? '').toLowerCase().trim();
+            const matchedGuru =
+              typeof row.guru_id === 'number'
+                ? row.guru_id
+                : prev.guru.find((g) => g.nama.toLowerCase().trim() === guruName)?.id ?? null;
+            if (matchedGuru) {
+              const tanggal = String(row.tanggal ?? todayISO).slice(0, 10);
+              const jamNow = getNowWibTimeString();
+              const mapel = String(row.mapel ?? '');
+              nextAbsensiGuru = [...prev.absensi_guru];
+              const idx = nextAbsensiGuru.findIndex(
+                (a) => String(a.tanggal).slice(0, 10) === tanggal && a.guru_id === matchedGuru
+              );
+              if (idx >= 0) {
+                nextAbsensiGuru[idx] = {
+                  ...nextAbsensiGuru[idx],
+                  status: 'Hadir',
+                  jam_masuk: nextAbsensiGuru[idx].jam_masuk?.trim() || jamNow,
+                  keterangan:
+                    nextAbsensiGuru[idx].keterangan?.trim() ||
+                    `Otomatis dari Jurnal Mengajar (${mapel})`,
+                };
+              } else {
+                nextAbsensiGuru.unshift({
+                  id: nextId(nextAbsensiGuru),
+                  tanggal,
+                  guru_id: matchedGuru,
+                  jam_masuk: jamNow,
+                  status: 'Hadir',
+                  keterangan: `Otomatis dari Jurnal Mengajar (${mapel})`,
+                });
+              }
+            }
+          }
+
+          return {
+            ...prev,
+            [table]: [row, ...list],
+            absensi_guru: nextAbsensiGuru,
+          };
         });
         return;
       }
@@ -294,7 +356,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setIsFetching(false);
       }
     },
-    [isDemoMode, mutateDemo, authUser?.id, refreshAll]
+    [isDemoMode, mutateDemo, authUser?.id, refreshAll, todayISO]
   );
 
   const updateRow = useCallback(
@@ -304,7 +366,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
       payload: T
     ) => {
       const clean: Record<string, unknown> = { ...payload };
-      if (table === 'nilai') delete clean.nilai_akhir;
       if (table === 'pengguna' && Array.isArray(clean.roles)) {
         const normalized = normalizeRoles(clean.roles as RoleKey[], null);
         clean.roles = normalized;
@@ -313,19 +374,62 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
       if (isDemoMode) {
         mutateDemo((prev) => {
+          let nextAbsensiGuru = prev.absensi_guru;
           const list = (prev[table] as unknown as Array<Record<string, unknown>>).map((item) => {
             if (String(item.id) !== String(id)) return item;
             const merged = { ...item, ...clean };
             if (table === 'nilai') {
-              merged.nilai_akhir = calcNilaiAkhir(
-                Number(merged.tugas),
-                Number(merged.uts),
-                Number(merged.uas)
-              );
+              if (Array.isArray(merged.nilai_lm) || merged.nilai_sas !== undefined) {
+                merged.nilai_akhir = calcNilaiRdm(
+                  (merged.nilai_lm as NilaiLingkupMateri[]) ?? [],
+                  merged.nilai_sas as number | null | undefined
+                ).nilaiAkhir;
+              } else {
+                merged.nilai_akhir = calcNilaiAkhir(
+                  Number(merged.tugas),
+                  Number(merged.uts),
+                  Number(merged.uas)
+                );
+              }
+            }
+            if (table === 'jurnal_mengajar') {
+              const guruName = String(merged.guru_nama ?? '').toLowerCase().trim();
+              const matchedGuru =
+                typeof merged.guru_id === 'number'
+                  ? merged.guru_id
+                  : prev.guru.find((g) => g.nama.toLowerCase().trim() === guruName)?.id ?? null;
+              if (matchedGuru) {
+                const tanggal = String(merged.tanggal ?? todayISO).slice(0, 10);
+                const jamNow = getNowWibTimeString();
+                const mapel = String(merged.mapel ?? '');
+                nextAbsensiGuru = [...nextAbsensiGuru];
+                const idx = nextAbsensiGuru.findIndex(
+                  (a) => String(a.tanggal).slice(0, 10) === tanggal && a.guru_id === matchedGuru
+                );
+                if (idx >= 0) {
+                  nextAbsensiGuru[idx] = {
+                    ...nextAbsensiGuru[idx],
+                    status: 'Hadir',
+                    jam_masuk: nextAbsensiGuru[idx].jam_masuk?.trim() || jamNow,
+                    keterangan:
+                      nextAbsensiGuru[idx].keterangan?.trim() ||
+                      `Otomatis dari Jurnal Mengajar (${mapel})`,
+                  };
+                } else {
+                  nextAbsensiGuru.unshift({
+                    id: nextId(nextAbsensiGuru),
+                    tanggal,
+                    guru_id: matchedGuru,
+                    jam_masuk: jamNow,
+                    status: 'Hadir',
+                    keterangan: `Otomatis dari Jurnal Mengajar (${mapel})`,
+                  });
+                }
+              }
             }
             return merged;
           });
-          return { ...prev, [table]: list };
+          return { ...prev, [table]: list, absensi_guru: nextAbsensiGuru };
         });
         if (table === 'pengguna' && profile && String(id) === String(profile.id)) {
           await refreshProfile();
@@ -356,7 +460,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setIsFetching(false);
       }
     },
-    [isDemoMode, mutateDemo, profile, refreshAll, refreshProfile]
+    [isDemoMode, mutateDemo, profile, refreshAll, refreshProfile, todayISO]
   );
 
   const deleteRow = useCallback(
@@ -545,6 +649,50 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [isDemoMode, mutateDemo, authUser?.id, refreshAll]
   );
 
+  const upsertNilaiBatch = useCallback(
+    async (rows: UpsertNilaiBatchRow[]) => {
+      if (rows.length === 0) return;
+
+      if (isDemoMode) {
+        mutateDemo((prev) => {
+          const nextNilai = [...prev.nilai];
+          rows.forEach((row) => {
+            const idx = nextNilai.findIndex(
+              (n) =>
+                n.siswa_id === row.siswa_id &&
+                n.mapel.toLowerCase().trim() === row.mapel.toLowerCase().trim() &&
+                n.semester === row.semester
+            );
+            if (idx >= 0) {
+              nextNilai[idx] = { ...nextNilai[idx], ...row };
+            } else {
+              nextNilai.push({ id: nextId(nextNilai), ...row });
+            }
+          });
+          return { ...prev, nilai: nextNilai };
+        });
+        return;
+      }
+
+      const client = requireSupabase();
+      setIsFetching(true);
+      try {
+        const enriched = rows.map((row) => ({
+          ...row,
+          created_by: authUser?.id ?? null,
+        }));
+        const { error } = await client
+          .from('nilai')
+          .upsert(enriched, { onConflict: 'siswa_id,mapel,semester' });
+        if (error) throw error;
+        await refreshAll();
+      } finally {
+        setIsFetching(false);
+      }
+    },
+    [isDemoMode, mutateDemo, authUser?.id, refreshAll]
+  );
+
   const isOnlyWaliKelas =
     effectiveRoles.includes('wali_kelas') &&
     !effectiveRoles.some((r) => ['admin', 'kepsek', 'waka_kurikulum', 'waka_kesiswaan'].includes(r));
@@ -632,6 +780,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       savePengaturan,
       upsertAbsensiBatch,
       upsertAbsensiGuruBatch,
+      upsertNilaiBatch,
       getKelasById,
       getSiswaById,
       getGuruById,
@@ -653,6 +802,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       savePengaturan,
       upsertAbsensiBatch,
       upsertAbsensiGuruBatch,
+      upsertNilaiBatch,
       getKelasById,
       getSiswaById,
       getGuruById,

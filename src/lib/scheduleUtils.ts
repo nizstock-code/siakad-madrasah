@@ -1,5 +1,5 @@
 import { HARI_LIST } from './constants';
-import { isJamOverlap } from './format';
+import { formatMinutesDot, isJamOverlap } from './format';
 import { splitNamaDanGelar } from './profileHelpers';
 import type { Guru, Hari, Jadwal, Pengguna } from '../types/database';
 
@@ -605,5 +605,95 @@ export function generateAutoSchedule(params: AutoScheduleParams): AutoScheduleRe
     teacherSummary,
     slotsUsed,
     daysUsed,
+  };
+}
+
+export type JurnalWindowStatus = 'belum_mulai' | 'aktif' | 'terlewat' | 'hari_lain';
+
+export interface JurnalTimeWindow {
+  status: JurnalWindowStatus;
+  startMin: number;
+  deadlineMin: number;
+  openLabel: string;
+  deadlineLabel: string;
+  canFill: boolean;
+  isCorrectionMode: boolean;
+  buttonLabel: string;
+  badgeLabel: string;
+}
+
+/**
+ * Mengevaluasi jendela waktu pengisian jurnal mengajar dalam WIB:
+ * Hanya aktif saat `waktu_mulai <= sekarang <= waktu_mulai + 2 jam` pada hari jadwal.
+ * Admin / Waka Kurikulum dapat melakukan koreksi untuk slot terlewat atau hari lain.
+ */
+export function getJurnalTimeWindow(
+  jadwal: Pick<Jadwal, 'hari' | 'jam'>,
+  todayHari: Hari | null,
+  nowWibMin: number,
+  allowCorrectionOverride: boolean
+): JurnalTimeWindow {
+  const range = parseJamRange(jadwal.jam);
+  const startMin = range ? range[0] : 7 * 60 + 45;
+  const deadlineMin = startMin + 120; // Batas maksimal 2 jam sejak jam mulai
+  const openLabel = formatMinutesDot(startMin);
+  const deadlineLabel = formatMinutesDot(deadlineMin);
+
+  if (!todayHari || jadwal.hari !== todayHari) {
+    return {
+      status: 'hari_lain',
+      startMin,
+      deadlineMin,
+      openLabel,
+      deadlineLabel,
+      canFill: allowCorrectionOverride,
+      isCorrectionMode: allowCorrectionOverride,
+      buttonLabel: allowCorrectionOverride
+        ? 'Isi Koreksi (Admin/Waka)'
+        : `Jadwal ${jadwal.hari}`,
+      badgeLabel: 'Bukan Hari Ini',
+    };
+  }
+
+  if (nowWibMin < startMin) {
+    return {
+      status: 'belum_mulai',
+      startMin,
+      deadlineMin,
+      openLabel,
+      deadlineLabel,
+      canFill: false,
+      isCorrectionMode: false,
+      buttonLabel: `Belum Dimulai (Buka pkl ${openLabel})`,
+      badgeLabel: `Buka pkl ${openLabel}`,
+    };
+  }
+
+  if (nowWibMin <= deadlineMin) {
+    return {
+      status: 'aktif',
+      startMin,
+      deadlineMin,
+      openLabel,
+      deadlineLabel,
+      canFill: true,
+      isCorrectionMode: false,
+      buttonLabel: 'Isi Jurnal Kelas',
+      badgeLabel: `Buka s.d. ${deadlineLabel}`,
+    };
+  }
+
+  return {
+    status: 'terlewat',
+    startMin,
+    deadlineMin,
+    openLabel,
+    deadlineLabel,
+    canFill: allowCorrectionOverride,
+    isCorrectionMode: allowCorrectionOverride,
+    buttonLabel: allowCorrectionOverride
+      ? 'Koreksi Jurnal (Admin/Waka)'
+      : 'Waktu Habis / Terlewat',
+    badgeLabel: 'Waktu Habis',
   };
 }

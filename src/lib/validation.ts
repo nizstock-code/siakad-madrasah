@@ -60,13 +60,23 @@ export const jurnalSchema = z.object({
   siswa_tidak_hadir: z.string().trim().max(400),
 });
 
+export const nilaiLmItemSchema = z.object({
+  id: z.string().trim().min(1).max(60),
+  kode: z.string().trim().min(1).max(20),
+  nama: z.string().trim().min(1).max(120),
+  nilai: z.number().min(0).max(100).nullable(),
+});
+
 export const nilaiSchema = z.object({
   siswa_id: z.number().int().positive('Pilih siswa'),
   mapel: z.string().trim().min(2, 'Pilih mata pelajaran'),
   semester: z.enum(['Ganjil', 'Genap']),
-  tugas: z.number().min(0).max(100),
-  uts: z.number().min(0).max(100),
-  uas: z.number().min(0).max(100),
+  tugas: z.number().min(0).max(100).default(0),
+  uts: z.number().min(0).max(100).default(0),
+  uas: z.number().min(0).max(100).default(0),
+  nilai_lm: z.array(nilaiLmItemSchema).optional(),
+  nilai_sas: z.number().min(0).max(100).nullable().optional(),
+  nilai_akhir: z.number().min(0).max(100).optional(),
   catatan_wali: z.string().trim().max(300),
 });
 

@@ -215,9 +215,12 @@ export function RaporModal({ siswaId, initialSemester, onClose }: RaporModalProp
                   <tr className="bg-emerald-50 text-slate-900 uppercase text-[10.5px]">
                     <th className="py-2 px-2.5 border border-slate-400 text-center w-9">No</th>
                     <th className="py-2 px-3 border border-slate-400">Mata Pelajaran</th>
-                    <th className="py-2 px-2.5 border border-slate-400 text-center w-16">Tugas</th>
-                    <th className="py-2 px-2.5 border border-slate-400 text-center w-16">UTS</th>
-                    <th className="py-2 px-2.5 border border-slate-400 text-center w-16">UAS</th>
+                    <th className="py-2 px-2.5 border border-slate-400 text-center w-20">
+                      Rata² LM
+                    </th>
+                    <th className="py-2 px-2.5 border border-slate-400 text-center w-20">
+                      SAS / PAS
+                    </th>
                     <th className="py-2 px-2.5 border border-slate-400 text-center w-20">
                       Nilai Akhir
                     </th>
@@ -230,6 +233,24 @@ export function RaporModal({ siswaId, initialSemester, onClose }: RaporModalProp
                 <tbody>
                   {nilaiList.length > 0 ? (
                     nilaiList.map((n, idx) => {
+                      const hasRdm = Array.isArray(n.nilai_lm) && n.nilai_lm.length > 0;
+                      const validLm = hasRdm
+                        ? n.nilai_lm!
+                            .map((item) => item.nilai)
+                            .filter((v): v is number => typeof v === 'number' && !Number.isNaN(v))
+                        : [];
+                      const avgLm =
+                        validLm.length > 0
+                          ? (validLm.reduce((a, b) => a + b, 0) / validLm.length).toFixed(1)
+                          : Number(n.tugas || 0) > 0 || Number(n.uts || 0) > 0
+                            ? ((Number(n.tugas || 0) + Number(n.uts || 0)) / 2).toFixed(1)
+                            : '—';
+                      const sasVal =
+                        typeof n.nilai_sas === 'number' && !Number.isNaN(n.nilai_sas)
+                          ? n.nilai_sas.toFixed(1)
+                          : Number(n.uas || 0) > 0
+                            ? Number(n.uas).toFixed(1)
+                            : '—';
                       const akhir = Number(n.nilai_akhir ?? 0);
                       const pred = getPredikat(akhir);
                       return (
@@ -241,13 +262,10 @@ export function RaporModal({ siswaId, initialSemester, onClose }: RaporModalProp
                             {n.mapel}
                           </td>
                           <td className="py-2 px-2.5 border border-slate-400 text-center tabular-nums">
-                            {n.tugas}
+                            {avgLm}
                           </td>
                           <td className="py-2 px-2.5 border border-slate-400 text-center tabular-nums">
-                            {n.uts}
-                          </td>
-                          <td className="py-2 px-2.5 border border-slate-400 text-center tabular-nums">
-                            {n.uas}
+                            {sasVal}
                           </td>
                           <td className="py-2 px-2.5 border border-slate-400 text-center font-bold tabular-nums">
                             {akhir.toFixed(1)}
@@ -264,7 +282,7 @@ export function RaporModal({ siswaId, initialSemester, onClose }: RaporModalProp
                   ) : (
                     <tr>
                       <td
-                        colSpan={8}
+                        colSpan={7}
                         className="py-6 text-center text-slate-500 border border-slate-400"
                       >
                         Belum ada nilai tercatat pada Semester {selectedSemester}.
@@ -276,7 +294,7 @@ export function RaporModal({ siswaId, initialSemester, onClose }: RaporModalProp
                   <tfoot>
                     <tr className="bg-slate-50 font-bold">
                       <td
-                        colSpan={5}
+                        colSpan={4}
                         className="py-2 px-3 border border-slate-400 text-right uppercase text-[11px]"
                       >
                         Jumlah / Rata-rata Nilai Akhir

@@ -22,8 +22,17 @@ import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useTheme } from '../context/ThemeContext';
 import { ROLE_META } from '../lib/constants';
-import { formatTanggalIndo, getHariFromISO } from '../lib/format';
-import { getJadwalForTeacher } from '../lib/scheduleUtils';
+import {
+  formatMinutesDot,
+  formatTanggalIndo,
+  getHariFromISO,
+  getNowWibMinutes,
+} from '../lib/format';
+import {
+  getJadwalForTeacher,
+  getJurnalTimeWindow,
+  parseJamRange,
+} from '../lib/scheduleUtils';
 import type { MenuKey } from '../types/database';
 import { KpiCard } from '../components/ui/KpiCard';
 import { RaporModal } from '../components/ui/RaporModal';
@@ -52,12 +61,19 @@ export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPa
   const [range, setRange] = useState<RangeKey>('mingguan');
   const [roleTab, setRoleTab] = useState<RoleTab>('jabatan');
   const [raporSiswaId, setRaporSiswaId] = useState<number | null>(null);
+  const [nowWibMin, setNowWibMin] = useState(() => getNowWibMinutes());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowWibMin(getNowWibMinutes()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const areaCanvasRef = useRef<HTMLCanvasElement>(null);
   const donutCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const role = effectiveRole ?? profile?.role ?? 'guru';
   const isPureGuru = role === 'guru' && !isDualRole;
+  const canOverrideTime = hasRole('admin') || hasRole('waka_kurikulum');
   const todayHari = useMemo(() => getHariFromISO(todayISO), [todayISO]);
 
   const aktifSiswaList = useMemo(
@@ -111,7 +127,7 @@ export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPa
     };
   }, [getAbsensiStats, scopedSiswa, todayISO]);
 
-  // Statistik guru & jurnal hari ini (untuk Kepsek, Admin, Waka Kurikulum)
+  // Statistik guru & jurnal hari ini (untuk Kepsek, Admin, Waka Kurikulum, Waka Kesiswaan)
   const guruTodayStats = useMemo(() => {
     const todayRecs = data.absensi_guru.filter(
       (a) => String(a.tanggal).slice(0, 10) === todayISO
@@ -126,8 +142,10 @@ export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPa
   }, [data.absensi_guru, todayISO, aktifGuruList]);
 
   const jadwalTodayAll = useMemo(() => {
-    const list = todayHari ? data.jadwal.filter((j) => j.hari === todayHari) : data.jadwal;
-    return list.length > 0 ? list : data.jadwal;
+    if (!todayHari) return [];
+    return [...data.jadwal.filter((j) => j.hari === todayHari)].sort(
+      (a, b) => (parseJamRange(a.jam)?.[0] ?? 9999) - (parseJamRange(b.jam)?.[0] ?? 9999)
+    );
   }, [data.jadwal, todayHari]);
 
   const myJadwalToday = useMemo(
@@ -446,36 +464,31 @@ export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPa
 
   const prestasiCount = data.kesiswaan.filter((k) => k.jenis === 'Prestasi').length;
 
-  const renderTeachingSchedulePanel = (title = 'Jadwal Mengajar & Jurnal Saya') => (
+  const renderTeachingSchedulePanel = (title = 'Jadwal Mengajar Hari Ini') => (
     <div className="glass-card p-5 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-extrabold flex items-center gap-2" style={{ color: 'var(--ink)' }}>
-            <BookOpen className="w-4.5 h-4.5" style={{ color: 'var(--brand)' }} />
+            <BookOpen className="w-4.5 h-4.5" style={{ color: 'var(--brand)' }} aria-hidden="true" />
             {title}
           </h2>
           <p className="text-xs mt-0.5" style={{ color: 'var(--ink-muted)' }}>
-            {todayHari ? `Hari ${todayHari}` : 'Semua Jadwal'} • {formatTanggalIndo(todayISO)} — klik{' '}
-            <strong>Isi Jurnal Kelas</strong> untuk langsung mencatat KBM.
+            {todayHari ? `Hari ${todayHari}` : 'Hari Libur'} • {formatTanggalIndo(todayISO)} — jurnal
+            dibuka saat jam mulai s.d. 2 jam setelahnya.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {hasMenu('absensi_guru') && (
-            <button
-              type="button"
-              onClick={() => onNavigate('absensi_guru')}
-              className="glass-pill px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <UserCheck className="w-3.5 h-3.5 text-emerald-500" /> Check-in Guru
-            </button>
-          )}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="glass-pill px-3 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 tabular-nums">
+            <Clock className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} aria-hidden="true" />
+            WIB {formatMinutesDot(nowWibMin)}
+          </span>
           {hasMenu('nilai') && (
             <button
               type="button"
               onClick={() => onNavigate('nilai')}
-              className="glass-pill px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="glass-pill px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 hover:brightness-95 cursor-pointer"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} /> Input Nilai
+              <FileSpreadsheet className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} aria-hidden="true" /> Input Nilai
             </button>
           )}
         </div>
@@ -486,13 +499,27 @@ export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPa
           {myJadwalToday.map((j) => {
             const kelas = getKelasById(j.kelas_id);
             const done = jurnalTodayByJadwal.has(j.id);
+            const win = getJurnalTimeWindow(j, todayHari, nowWibMin, canOverrideTime);
+            const badgeStyle = done
+              ? 'bg-emerald-500/15 text-emerald-600'
+              : win.status === 'aktif'
+                ? 'bg-emerald-500/15 text-emerald-600'
+                : win.status === 'belum_mulai'
+                  ? 'bg-amber-500/15 text-amber-600'
+                  : 'bg-rose-500/15 text-rose-600';
+            const btnDisabled = !done && !win.canFill;
+
             return (
               <div
                 key={j.id}
                 className="p-4 rounded-2xl border flex flex-col justify-between gap-3"
                 style={{
                   background: 'var(--surface-subtle)',
-                  borderColor: done ? 'rgba(16,185,129,0.35)' : 'var(--row-divider)',
+                  borderColor: done
+                    ? 'rgba(16,185,129,0.35)'
+                    : win.status === 'aktif'
+                      ? 'rgba(16,185,129,0.3)'
+                      : 'var(--row-divider)',
                 }}
               >
                 <div className="space-y-1">
@@ -501,14 +528,10 @@ export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPa
                       {j.hari} • {j.jam}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                        done
-                          ? 'bg-emerald-500/15 text-emerald-600'
-                          : 'bg-amber-500/15 text-amber-600'
-                      }`}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeStyle}`}
                     >
-                      {done ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                      {done ? 'Selesai' : 'Belum Diisi'}
+                      {done ? <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> : <Clock className="w-3 h-3" aria-hidden="true" />}
+                      {done ? 'Selesai' : win.badgeLabel}
                     </span>
                   </div>
                   <div className="text-sm font-extrabold" style={{ color: 'var(--ink)' }}>
@@ -521,14 +544,28 @@ export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPa
                 {hasMenu('jurnal') && (
                   <button
                     type="button"
+                    disabled={btnDisabled}
                     onClick={() =>
                       onOpenJurnalForJadwal ? onOpenJurnalForJadwal(j.id) : onNavigate('jurnal')
                     }
-                    className={`w-full py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
-                      done ? 'glass-pill hover:brightness-95' : 'btn-brand'
+                    className={`w-full py-2 rounded-xl text-xs font-bold transition-colors ${
+                      done
+                        ? 'glass-pill hover:brightness-95 cursor-pointer'
+                        : btnDisabled
+                          ? 'border cursor-not-allowed opacity-70'
+                          : 'btn-brand cursor-pointer'
                     }`}
+                    style={
+                      btnDisabled
+                        ? {
+                            background: 'var(--surface-strong)',
+                            borderColor: 'var(--row-divider)',
+                            color: 'var(--ink-muted)',
+                          }
+                        : undefined
+                    }
                   >
-                    {done ? 'Lihat Jurnal' : 'Isi Jurnal Kelas'}
+                    {done ? 'Lihat Jurnal' : win.buttonLabel}
                   </button>
                 )}
               </div>
@@ -537,7 +574,9 @@ export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPa
         </div>
       ) : (
         <p className="text-xs py-6 text-center" style={{ color: 'var(--ink-muted)' }}>
-          Tidak ada jadwal mengajar terdaftar hari ini.
+          {todayHari
+            ? `Tidak ada jadwal mengajar terdaftar pada hari ${todayHari}.`
+            : 'Hari ini bukan hari KBM aktif.'}
         </p>
       )}
     </div>
@@ -892,7 +931,11 @@ export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPa
               iconGlow="rgba(244, 63, 94, 0.5)"
               title="Guru & Staf"
               value={aktifGuruList.length.toLocaleString('id-ID')}
-              highlight={`${guruTodayStats.hadir + guruTodayStats.dinas} Hadir`}
+              highlight={
+                hasMenu('absensi_guru')
+                  ? `${guruTodayStats.hadir + guruTodayStats.dinas} Hadir`
+                  : 'Aktif'
+              }
               highlightColor="#F43F5E"
               subtitle="• Aktif Mengajar"
               onClick={hasMenu('guru') ? () => onNavigate('guru') : undefined}

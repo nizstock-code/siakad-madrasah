@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   ArrowRight,
   BookOpen,
   CheckCircle2,
@@ -8,6 +9,7 @@ import {
   Download,
   Edit3,
   Eye,
+  Lock,
   Save,
   Search,
   Trash2,
@@ -15,12 +17,20 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
-import { csvCell, formatTanggalIndo, getHariFromISO } from '../lib/format';
+import {
+  csvCell,
+  formatMinutesDot,
+  formatTanggalIndo,
+  getHariFromISO,
+  getNowWibMinutes,
+} from '../lib/format';
 import {
   formatJamDisplay,
   getJadwalForTeacher,
+  getJurnalTimeWindow,
   getMapelRumpun,
   getSlotShortLabel,
+  parseJamRange,
   RUMPUN_META,
 } from '../lib/scheduleUtils';
 import { jurnalSchema } from '../lib/validation';
@@ -106,14 +116,31 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
   const { showToast } = useToast();
 
   const editable = canEdit('jurnal');
+  const canOverrideTime = hasRole('admin') || hasRole('waka_kurikulum');
   const isSupervisor =
     hasRole('admin') || hasRole('kepsek') || hasRole('waka_kurikulum');
   const todayHari = useMemo(() => getHariFromISO(todayISO), [todayISO]);
 
-  // Daftar slot resmi dari Waka Kurikulum (guru melihat miliknya; supervisor melihat semua atau miliknya)
+  // Ticker waktu WIB setiap 30 detik agar pembukaan/penutupan slot 2 jam selalu live
+  const [nowWibMin, setNowWibMin] = useState(() => getNowWibMinutes());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowWibMin(getNowWibMinutes()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Admin & Waka Kurikulum default lihat hari ini, tetapi dapat mengaktifkan semua hari untuk koreksi
+  const [slotScope, setSlotScope] = useState<'hari_ini' | 'semua'>('hari_ini');
+
   const selectableJadwal = useMemo(() => {
     const teacherSlots = getJadwalForTeacher(data.jadwal, profile, data.guru);
-    const pool = isSupervisor && teacherSlots.length === 0 ? data.jadwal : isSupervisor ? data.jadwal : teacherSlots;
+    const basePool = isSupervisor ? data.jadwal : teacherSlots;
+    const scopedPool =
+      canOverrideTime && slotScope === 'semua'
+        ? basePool
+        : todayHari
+          ? basePool.filter((j) => j.hari === todayHari)
+          : [];
+
     const dayOrder = new Map<string, number>([
       ['Senin', 1],
       ['Selasa', 2],
@@ -122,16 +149,19 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
       ['Jumat', 5],
       ['Sabtu', 6],
     ]);
-    return [...pool].sort((a, b) => {
+    return [...scopedPool].sort((a, b) => {
       const aToday = todayHari && a.hari === todayHari ? 0 : 1;
       const bToday = todayHari && b.hari === todayHari ? 0 : 1;
       if (aToday !== bToday) return aToday - bToday;
       const da = dayOrder.get(a.hari) ?? 9;
       const db = dayOrder.get(b.hari) ?? 9;
       if (da !== db) return da - db;
-      return a.jam.localeCompare(b.jam);
+      const ra = parseJamRange(a.jam)?.[0] ?? 9999;
+      const rb = parseJamRange(b.jam)?.[0] ?? 9999;
+      if (ra !== rb) return ra - rb;
+      return a.kelas_id - b.kelas_id;
     });
-  }, [data.jadwal, data.guru, profile, isSupervisor, todayHari]);
+  }, [data.jadwal, data.guru, profile, isSupervisor, canOverrideTime, slotScope, todayHari]);
 
   const [selectedJadwalId, setSelectedJadwalId] = useState<number | null>(
     initialJadwalId
@@ -140,24 +170,13 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
   // Sinkronkan saat guru datang dari klik kartu "Jadwal Saya" atau Dashboard
   useEffect(() => {
     if (initialJadwalId !== null && data.jadwal.some((j) => j.id === initialJadwalId)) {
+      const target = data.jadwal.find((j) => j.id === initialJadwalId);
+      if (target && canOverrideTime && todayHari && target.hari !== todayHari) {
+        setSlotScope('semua');
+      }
       setSelectedJadwalId(initialJadwalId);
     }
-  }, [initialJadwalId, data.jadwal]);
-
-  // Pilih slot default (prioritas slot hari ini) bila belum ada pilihan
-  const activeJadwal = useMemo(() => {
-    if (selectedJadwalId !== null) {
-      const found = selectableJadwal.find((j) => j.id === selectedJadwalId);
-      if (found) return found;
-      const globalFound = data.jadwal.find((j) => j.id === selectedJadwalId);
-      if (globalFound) return globalFound;
-    }
-    if (todayHari) {
-      const todaySlot = selectableJadwal.find((j) => j.hari === todayHari);
-      if (todaySlot) return todaySlot;
-    }
-    return selectableJadwal[0] ?? null;
-  }, [selectedJadwalId, selectableJadwal, data.jadwal, todayHari]);
+  }, [initialJadwalId, data.jadwal, canOverrideTime, todayHari]);
 
   // Peta jurnal hari ini per jadwal_id
   const jurnalByJadwalToday = useMemo(() => {
@@ -169,6 +188,42 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
     });
     return map;
   }, [data.jurnal_mengajar, todayISO]);
+
+  // Pilih slot default: prioritas slot yg sedang aktif hari ini -> slot pertama hari ini
+  const activeJadwal = useMemo(() => {
+    if (selectedJadwalId !== null) {
+      const found = selectableJadwal.find((j) => j.id === selectedJadwalId);
+      if (found) return found;
+      if (canOverrideTime) {
+        const globalFound = data.jadwal.find((j) => j.id === selectedJadwalId);
+        if (globalFound) return globalFound;
+      }
+    }
+    const openNow = selectableJadwal.find((j) => {
+      const win = getJurnalTimeWindow(j, todayHari, nowWibMin, false);
+      return win.status === 'aktif' && !jurnalByJadwalToday.has(j.id);
+    });
+    if (openNow) return openNow;
+    return selectableJadwal[0] ?? null;
+  }, [
+    selectedJadwalId,
+    selectableJadwal,
+    data.jadwal,
+    canOverrideTime,
+    todayHari,
+    nowWibMin,
+    jurnalByJadwalToday,
+  ]);
+
+  const activeWindow = useMemo(
+    () =>
+      activeJadwal
+        ? getJurnalTimeWindow(activeJadwal, todayHari, nowWibMin, canOverrideTime)
+        : null,
+    [activeJadwal, todayHari, nowWibMin, canOverrideTime]
+  );
+
+  const canFillSlot = Boolean(activeWindow?.canFill);
 
   // Siswa aktif di kelas milik slot jadwal aktif
   const siswaKelas = useMemo(() => {
@@ -190,7 +245,6 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
 
   const hasExistingAbsensi = existingAbsensiForClass.length > 0;
 
-  // Hitung ringkasan absensi tersimpan di database untuk banner Kondisi B
   const savedAbsensiSummary = useMemo(() => {
     const counts = { Hadir: 0, Sakit: 0, Izin: 0, Alpha: 0, Terlambat: 0 };
     existingAbsensiForClass.forEach((r) => {
@@ -204,12 +258,10 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
   const [absensiDraft, setAbsensiDraft] = useState<Record<number, StatusAbsensi>>({});
   const [savingAbsensi, setSavingAbsensi] = useState(false);
 
-  // Reset mode edit absensi saat berpindah slot jadwal
   useEffect(() => {
     setEditingAbsensi(false);
   }, [activeJadwal?.id]);
 
-  // Sinkronkan draft absensi dengan data tersimpan (izin/sakit yg sudah tercatat terisi sendiri; lainnya default Hadir)
   useEffect(() => {
     const next: Record<number, StatusAbsensi> = {};
     siswaKelas.forEach((s) => {
@@ -241,7 +293,7 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
       .join(', ');
   }, [siswaKelas, existingAbsensiForClass]);
 
-  // Form Jurnal Mengajar inline (selalu terikat pada activeJadwal)
+  // Form Jurnal Mengajar inline
   const existingJurnal = activeJadwal ? jurnalByJadwalToday.get(activeJadwal.id) ?? null : null;
   const [materi, setMateri] = useState('');
   const [metode, setMetode] = useState('');
@@ -268,6 +320,15 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
 
   const handleSaveAbsensiAndContinue = async () => {
     if (!activeJadwal) return;
+    if (!canFillSlot) {
+      showToast(
+        activeWindow?.status === 'belum_mulai'
+          ? `Belum dapat mengisi presensi. ${activeWindow.buttonLabel}.`
+          : 'Batas waktu pengisian jurnal (2 jam sejak jam mulai) telah berakhir.',
+        'error'
+      );
+      return;
+    }
     if (siswaKelas.length === 0) {
       setEditingAbsensi(false);
       return;
@@ -287,7 +348,6 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
       });
       await upsertAbsensiBatch(rows);
 
-      // Update string siswa tidak hadir langsung dari draft terbaru
       const nonHadirText = siswaKelas
         .map((s) => {
           const st = absensiDraft[s.id] ?? 'Hadir';
@@ -309,6 +369,15 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
   const handleSubmitJurnal = async (e: FormEvent) => {
     e.preventDefault();
     if (!activeJadwal) return;
+    if (!canFillSlot) {
+      showToast(
+        activeWindow?.status === 'belum_mulai'
+          ? `Jurnal belum dibuka. ${activeWindow.buttonLabel}.`
+          : 'Waktu pengisian jurnal sudah habis (maksimal 2 jam sejak jam mulai).',
+        'error'
+      );
+      return;
+    }
 
     const matchedGuru = data.guru.find(
       (g) => g.nama.toLowerCase().trim() === activeJadwal.guru_nama.toLowerCase().trim()
@@ -338,10 +407,10 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
     try {
       if (existingJurnal) {
         await updateRow('jurnal_mengajar', existingJurnal.id, parsed.data);
-        showToast('Jurnal mengajar berhasil diperbarui.');
+        showToast('Jurnal mengajar berhasil diperbarui & kehadiran guru tercatat Hadir.');
       } else {
         await insertRow('jurnal_mengajar', parsed.data);
-        showToast('Jurnal mengajar berhasil disimpan!');
+        showToast('Jurnal mengajar berhasil disimpan & kehadiran guru otomatis tercatat Hadir!');
       }
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal menyimpan jurnal.', 'error');
@@ -445,43 +514,83 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
   const activeKelasName = activeJadwal ? getKelasById(activeJadwal.kelas_id)?.nama_kelas ?? '-' : '';
   const activeRumpun = activeJadwal ? RUMPUN_META[getMapelRumpun(activeJadwal.mapel)] : null;
   const showAttendanceCard = Boolean(
-    editable && activeJadwal && (!hasExistingAbsensi || editingAbsensi)
+    editable && activeJadwal && canFillSlot && (!hasExistingAbsensi || editingAbsensi)
   );
 
   return (
     <div className="space-y-5">
-      {/* Header Halaman (TANPA tombol + Tambah Jurnal manual) */}
+      {/* Header Halaman (tanpa tombol manual + Tambah Jurnal) */}
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <h1 className="text-2xl font-extrabold" style={{ color: 'var(--ink)' }}>
-            Presensi dan Jurnal
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-extrabold" style={{ color: 'var(--ink)' }}>
+              Presensi dan Jurnal
+            </h1>
+            <span className="glass-pill px-3 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 tabular-nums">
+              <Clock className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} aria-hidden="true" />
+              WIB {formatMinutesDot(nowWibMin)}
+            </span>
+          </div>
           <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
             {activeJadwal
               ? `${activeJadwal.mapel}, ${activeKelasName}. ${activeJadwal.hari}, ${formatShortDateNoYear(todayISO)}, ${formatJamDisplay(activeJadwal.jam)}.`
-              : 'Pilih satu slot jadwal resmi dari Waka Kurikulum untuk mengisi presensi dan jurnal.'}
+              : `Hanya jadwal hari ini (${todayHari ?? 'Libur'}) yang dapat diisi dalam rentang 2 jam sejak jam mulai.`}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {canOverrideTime && (
+            <div className="glass-pill p-1 rounded-full inline-flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => setSlotScope('hari_ini')}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                  slotScope === 'hari_ini' ? 'btn-brand' : 'hover:opacity-80'
+                }`}
+                style={slotScope === 'hari_ini' ? undefined : { color: 'var(--ink-muted)' }}
+              >
+                Hari Ini
+              </button>
+              <button
+                type="button"
+                onClick={() => setSlotScope('semua')}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                  slotScope === 'semua' ? 'btn-brand' : 'hover:opacity-80'
+                }`}
+                style={slotScope === 'semua' ? undefined : { color: 'var(--ink-muted)' }}
+              >
+                Semua Hari (Koreksi)
+              </button>
+            </div>
+          )}
+
           {selectableJadwal.length > 0 && (
             <div className="min-w-[240px] flex-1 sm:flex-none">
               <label htmlFor="jadwal-slot-selector" className="sr-only">
-                Pilih slot jadwal mengajar
+                Pilih slot jadwal mengajar hari ini
               </label>
               <select
                 id="jadwal-slot-selector"
                 value={activeJadwal?.id ?? ''}
                 onChange={(e) => setSelectedJadwalId(Number(e.target.value))}
-                className="glass-input w-full sm:w-auto sm:min-w-[280px] px-4 py-2.5 rounded-full text-xs font-bold"
+                className="glass-input w-full sm:w-auto sm:min-w-[300px] px-4 py-2.5 rounded-full text-xs font-bold"
               >
                 {selectableJadwal.map((j) => {
                   const kName = getKelasById(j.kelas_id)?.nama_kelas ?? '-';
                   const done = jurnalByJadwalToday.has(j.id);
+                  const w = getJurnalTimeWindow(j, todayHari, nowWibMin, canOverrideTime);
+                  const statusLabel = done
+                    ? 'selesai'
+                    : w.status === 'aktif'
+                      ? `buka s.d. ${w.deadlineLabel}`
+                      : w.status === 'belum_mulai'
+                        ? `buka ${w.openLabel}`
+                        : w.status === 'terlewat'
+                          ? 'waktu habis'
+                          : j.hari;
                   return (
                     <option key={j.id} value={j.id}>
-                      {j.hari}, {getSlotShortLabel(j.jam)}, {kName} — {j.mapel} (
-                      {done ? 'selesai' : 'belum'})
+                      {j.hari}, {getSlotShortLabel(j.jam)}, {kName} — {j.mapel} ({statusLabel})
                     </option>
                   );
                 })}
@@ -500,21 +609,29 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
         </div>
       </div>
 
-      {/* Empty State jika belum ada jadwal resmi */}
+      {/* Empty State jika tidak ada jadwal hari ini */}
       {!activeJadwal && (
         <div className="glass-card p-8">
           <EmptyState
             icon={BookOpen}
-            title="Belum ada jadwal mengajar resmi"
-            description="Jurnal mengajar hanya dapat diisi berdasarkan slot jadwal yang diterbitkan oleh Waka Kurikulum."
+            title={
+              todayHari
+                ? `Tidak ada jadwal mengajar pada hari ${todayHari}`
+                : 'Hari ini bukan hari KBM aktif'
+            }
+            description={
+              canOverrideTime
+                ? 'Klik tab "Semua Hari (Koreksi)" di atas jika Anda perlu melakukan koreksi jurnal.'
+                : 'Pengisian presensi dan jurnal hanya dibuka sesuai jadwal mengajar Anda pada hari tersebut (maksimal 2 jam sejak jam mulai).'
+            }
           />
         </div>
       )}
 
       {/* =====================================================================
-          ALUR CERDAS 2 TAHAP: ABSENSI -> JURNAL (KHUSUS PERAN PENGISI)
+          ALUR CERDAS 2 TAHAP: ABSENSI -> JURNAL (DIBATASI JENDELA 2 JAM WIB)
          ===================================================================== */}
-      {editable && activeJadwal && (
+      {editable && activeJadwal && activeWindow && (
         <section className="space-y-4">
           {/* Chip konteks slot terpilih */}
           {activeRumpun && (
@@ -534,21 +651,98 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
                 className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-extrabold ${
                   existingJurnal
                     ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30'
-                    : 'bg-amber-500/15 text-amber-700 border border-amber-500/30'
+                    : activeWindow.status === 'aktif'
+                      ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30'
+                      : activeWindow.status === 'belum_mulai'
+                        ? 'bg-amber-500/15 text-amber-700 border border-amber-500/30'
+                        : 'bg-rose-500/15 text-rose-700 border border-rose-500/30'
                 }`}
               >
                 {existingJurnal ? (
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : activeWindow.status === 'terlewat' ? (
+                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                 ) : (
                   <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                {existingJurnal ? 'Jurnal Terisi' : 'Belum Diisi'}
+                {existingJurnal ? 'Jurnal Terisi' : activeWindow.badgeLabel}
               </span>
+              {activeWindow.isCorrectionMode && (
+                <span className="px-3 py-1 rounded-full text-[11px] font-extrabold bg-violet-500/15 text-violet-700 border border-violet-500/30">
+                  Mode Koreksi Admin/Waka Kurikulum
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* JIKA DI LUAR JENDELA WAKTU (Belum dimulai / Waktu habis) */}
+          {!canFillSlot && (
+            <div className="glass-card p-6 space-y-4">
+              <div
+                className={`p-4 rounded-2xl border flex items-start gap-3 ${
+                  activeWindow.status === 'belum_mulai'
+                    ? 'bg-amber-500/12 border-amber-500/35'
+                    : 'bg-rose-500/12 border-rose-500/35'
+                }`}
+              >
+                {activeWindow.status === 'belum_mulai' ? (
+                  <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
+                )}
+                <div className="space-y-1 text-sm">
+                  <div className="font-extrabold" style={{ color: 'var(--ink)' }}>
+                    {activeWindow.buttonLabel}
+                  </div>
+                  <p className="text-xs leading-relaxed tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                    {activeWindow.status === 'belum_mulai'
+                      ? `Slot ${activeJadwal.mapel} (${activeKelasName}) dijadwalkan pukul ${formatJamDisplay(activeJadwal.jam)}. Pengisian dibuka mulai pkl ${activeWindow.openLabel} s.d. ${activeWindow.deadlineLabel} WIB.`
+                      : activeWindow.status === 'terlewat'
+                        ? `Batas pengisian maksimal 2 jam sejak jam mulai (pkl ${activeWindow.openLabel}–${activeWindow.deadlineLabel} WIB) telah berakhir. Hubungi Admin/TU atau Waka Kurikulum jika memerlukan koreksi.`
+                        : `Slot ini dijadwalkan pada hari ${activeJadwal.hari}. Pengisian jurnal hanya dibuka pada hari mengajar yang bersangkutan.`}
+                  </p>
+                </div>
+              </div>
+
+              {existingJurnal && (
+                <div
+                  className="p-4 rounded-2xl border space-y-2 text-xs"
+                  style={{ background: 'var(--surface-subtle)', borderColor: 'var(--row-divider)' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-emerald-700 inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                      Jurnal Tersimpan (Terkunci setelah batas 2 jam)
+                    </span>
+                    <span className={`px-2.5 py-0.5 rounded-full font-bold ${statusBadge(existingJurnal.status_guru)}`}>
+                      {existingJurnal.status_guru}
+                    </span>
+                  </div>
+                  <div style={{ color: 'var(--ink)' }}>
+                    <strong>Materi:</strong> {existingJurnal.materi}
+                  </div>
+                  {existingJurnal.metode && (
+                    <div style={{ color: 'var(--ink-muted)' }}>
+                      <strong>Metode:</strong> {existingJurnal.metode}
+                    </div>
+                  )}
+                  {existingJurnal.siswa_tidak_hadir && (
+                    <div className="text-rose-600">
+                      <strong>Tidak Hadir:</strong> {existingJurnal.siswa_tidak_hadir}
+                    </div>
+                  )}
+                  {existingJurnal.catatan && (
+                    <div style={{ color: 'var(--ink-muted)' }}>
+                      <strong>Catatan:</strong> {existingJurnal.catatan}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
           {/* KONDISI A: Wali Kelas BELUM mengisi absen hari ini (atau user klik Lihat/Ubah Presensi) */}
-          {showAttendanceCard && (
+          {canFillSlot && showAttendanceCard && (
             <div className="glass-card p-5 sm:p-6 space-y-4 fade-in">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
@@ -557,8 +751,8 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
                       <ClipboardCheck className="w-5 h-5" style={{ color: 'var(--brand)' }} aria-hidden="true" />
                       Kehadiran
                     </h2>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-500/15 text-amber-700 border border-amber-500/30">
-                      • Berlangsung
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
+                      • {activeWindow.badgeLabel}
                     </span>
                   </div>
                   <p className="text-xs sm:text-[13px] italic" style={{ color: 'var(--ink-muted)' }}>
@@ -578,7 +772,6 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
                 )}
               </div>
 
-              {/* Daftar Siswa Bernomor Urut + 5 Pil Cepat H/S/I/A/T */}
               {siswaKelas.length === 0 ? (
                 <EmptyState
                   title="Belum ada siswa aktif di kelas ini"
@@ -656,7 +849,6 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
                 </div>
               )}
 
-              {/* Footer Ringkasan Live & Tombol Lanjut isi jurnal */}
               <div
                 className="pt-3 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 style={{ borderColor: 'var(--row-divider)' }}
@@ -690,7 +882,7 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
           )}
 
           {/* KONDISI B: Wali Kelas SUDAH mengisi absen -> Banner info + Langsung Form Jurnal */}
-          {!showAttendanceCard && (
+          {canFillSlot && !showAttendanceCard && (
             <div className="space-y-4 fade-in">
               <div
                 className="p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -726,20 +918,21 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
                 </button>
               </div>
 
-              {/* Form Jurnal Mengajar */}
               <form
                 onSubmit={(e) => void handleSubmitJurnal(e)}
                 className="glass-card p-5 sm:p-6 space-y-4"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--row-divider)' }}>
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b"
+                  style={{ borderColor: 'var(--row-divider)' }}
+                >
                   <div>
                     <h2 className="text-lg font-extrabold flex items-center gap-2" style={{ color: 'var(--ink)' }}>
                       <BookOpen className="w-5 h-5" style={{ color: 'var(--brand)' }} aria-hidden="true" />
                       Form Jurnal Mengajar
                     </h2>
                     <p className="text-xs mt-0.5" style={{ color: 'var(--ink-muted)' }}>
-                      Terhubung otomatis ke slot {activeJadwal.hari}, {formatJamDisplay(activeJadwal.jam)} •{' '}
-                      {activeKelasName} ({activeJadwal.mapel}).
+                      Menyimpan jurnal otomatis mencatat kehadiran guru sebagai <strong>Hadir</strong> di rekap kehadiran.
                     </p>
                   </div>
                   <div className="w-full sm:w-44">
@@ -973,16 +1166,17 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
                       </td>
                       {editable && (
                         <td className="py-3 px-4 text-right whitespace-nowrap space-x-1">
-                          {jm.jadwal_id && (
+                          {jm.jadwal_id && canOverrideTime && (
                             <button
                               type="button"
                               onClick={() => {
+                                setSlotScope('semua');
                                 setSelectedJadwalId(jm.jadwal_id);
                                 window.scrollTo({ top: 0, behavior: 'smooth' });
                               }}
                               className="p-2 rounded-xl bg-[#E7F1FF] text-[#2563EB] hover:brightness-95 cursor-pointer"
                               aria-label="Edit jurnal di form utama"
-                              title="Buka slot ini di form atas"
+                              title="Koreksi jurnal"
                             >
                               <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -1005,7 +1199,7 @@ export function JurnalPage({ initialJadwalId = null }: JurnalPageProps) {
                   <td colSpan={editable ? 6 : 5}>
                     <EmptyState
                       title="Belum ada riwayat jurnal"
-                      description="Pilih slot jadwal di atas untuk mulai mengisi presensi dan jurnal mengajar."
+                      description="Pilih slot jadwal hari ini saat jam mengajar dimulai untuk mengisi presensi dan jurnal."
                     />
                   </td>
                 </tr>
