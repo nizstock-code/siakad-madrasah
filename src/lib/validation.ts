@@ -54,6 +54,7 @@ export const jurnalSchema = z.object({
   mapel: z.string().trim().min(2, 'Mata pelajaran wajib diisi').max(80),
   jam_ke: z.string().trim().min(1, 'Jam pelajaran wajib diisi').max(40),
   materi: z.string().trim().min(3, 'Materi pokok minimal 3 karakter').max(500),
+  metode: z.string().trim().max(300).optional().default(''),
   catatan: z.string().trim().max(500),
   status_guru: z.enum(['Hadir', 'Izin', 'Sakit', 'Tugas Luar', 'Digantikan']),
   siswa_tidak_hadir: z.string().trim().max(400),

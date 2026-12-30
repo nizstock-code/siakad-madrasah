@@ -48,10 +48,16 @@ export function AbsensiPage() {
   }, [siswaKelas, data.absensi, tanggal]);
 
   const summary = useMemo(() => {
-    const counts = { Hadir: 0, Sakit: 0, Izin: 0, Alpha: 0 };
+    const counts: Record<StatusAbsensi, number> = {
+      Hadir: 0,
+      Sakit: 0,
+      Izin: 0,
+      Alpha: 0,
+      Terlambat: 0,
+    };
     siswaKelas.forEach((s) => {
       const st = draft[s.id]?.status ?? 'Hadir';
-      counts[st]++;
+      counts[st] = (counts[st] ?? 0) + 1;
     });
     return counts;
   }, [siswaKelas, draft]);
@@ -118,7 +124,7 @@ export function AbsensiPage() {
               className="px-5 py-2.5 rounded-full bg-[#846EDE] hover:bg-[#6D58C8] text-white text-xs font-bold shadow-md flex items-center gap-2 disabled:opacity-60"
             >
               <Save className="w-4 h-4" />
-              {saving ? 'Menyimpan...' : 'Simpan Absensi'}
+              {saving ? 'Menyimpan…' : 'Simpan Absensi'}
             </button>
           )}
         </div>
@@ -128,14 +134,17 @@ export function AbsensiPage() {
           <span className="px-3 py-1 rounded-full bg-[#E6FAF2] text-[#059669] tabular-nums">
             Hadir: {summary.Hadir}
           </span>
-          <span className="px-3 py-1 rounded-full bg-[#FFF5D9] text-[#B45309] tabular-nums">
+          <span className="px-3 py-1 rounded-full bg-[#EFEAFF] text-[#6D58C8] tabular-nums">
             Sakit: {summary.Sakit}
           </span>
           <span className="px-3 py-1 rounded-full bg-[#E7F1FF] text-[#2563EB] tabular-nums">
             Izin: {summary.Izin}
           </span>
           <span className="px-3 py-1 rounded-full bg-[#FFEBE5] text-[#E05A40] tabular-nums">
-            Alpha: {summary.Alpha}
+            Alpa: {summary.Alpha}
+          </span>
+          <span className="px-3 py-1 rounded-full bg-[#FFF5D9] text-[#B45309] tabular-nums">
+            Terlambat: {summary.Terlambat}
           </span>
         </div>
 
@@ -171,9 +180,9 @@ export function AbsensiPage() {
                           }
                           className="px-3.5 py-1.5 rounded-full bg-[#F3F4FA] text-xs font-bold outline-none disabled:opacity-75"
                         >
-                          {(['Hadir', 'Sakit', 'Izin', 'Alpha'] as const).map((opt) => (
+                          {(['Hadir', 'Sakit', 'Izin', 'Alpha', 'Terlambat'] as const).map((opt) => (
                             <option key={opt} value={opt}>
-                              {opt}
+                              {opt === 'Alpha' ? 'Alpa' : opt}
                             </option>
                           ))}
                         </select>

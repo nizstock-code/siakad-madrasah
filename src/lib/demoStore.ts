@@ -2,7 +2,7 @@ import { DEFAULT_PENGATURAN, ROLE_DUMMY_ACCOUNTS, ROLE_PRIORITY } from './consta
 import { getTodayISO } from './format';
 import type { AcademicDataState, Pengguna } from '../types/database';
 
-const DATA_KEY = 'siakad-ma-demo-data-v3';
+const DATA_KEY = 'siakad-ma-demo-data-v4';
 const SESSION_KEY = 'siakad-ma-demo-user-id';
 
 export function buildDemoSeed(): AcademicDataState {
@@ -113,30 +113,48 @@ export function buildDemoSeed(): AcademicDataState {
       { id: 4, nis: '2025004', nisn: '0071234504', nama: 'Farah Diba Khairunnisa', jk: 'P', kelas_id: 2, no_hp: '085611110004', status: 'Aktif', is_active: true },
       { id: 5, nis: '2025005', nisn: '0071234505', nama: 'Ilham Saputra', jk: 'L', kelas_id: 2, no_hp: '085611110005', status: 'Aktif', is_active: true },
       { id: 6, nis: '2025006', nisn: '0071234506', nama: 'Jihan Maulida', jk: 'P', kelas_id: 2, no_hp: '085611110006', status: 'Aktif', is_active: true },
+      { id: 11, nis: '2025011', nisn: '0071234511', nama: 'Nadia Rahmawati', jk: 'P', kelas_id: 2, no_hp: '085611110011', status: 'Aktif', is_active: true },
+      { id: 12, nis: '2025012', nisn: '0071234512', nama: 'Rafi Akbar Pratama', jk: 'L', kelas_id: 2, no_hp: '085611110012', status: 'Aktif', is_active: true },
+      { id: 13, nis: '2025013', nisn: '0071234513', nama: 'Siti Aisyah Azzahra', jk: 'P', kelas_id: 2, no_hp: '085611110013', status: 'Aktif', is_active: true },
+      { id: 14, nis: '2025014', nisn: '0071234514', nama: 'Dimas Fajar Nugroho', jk: 'L', kelas_id: 2, no_hp: '085611110014', status: 'Aktif', is_active: true },
       { id: 7, nis: '2024007', nisn: '0061234507', nama: 'Khalid Al-Walid', jk: 'L', kelas_id: 3, no_hp: '085611110007', status: 'Aktif', is_active: true },
       { id: 8, nis: '2024008', nisn: '0061234508', nama: 'Laila Nurjannah', jk: 'P', kelas_id: 3, no_hp: '085611110008', status: 'Aktif', is_active: true },
       { id: 9, nis: '2024009', nisn: '0061234509', nama: 'Muhammad Rayhan', jk: 'L', kelas_id: 3, no_hp: '085611110009', status: 'Aktif', is_active: true },
       { id: 10, nis: '2024010', nisn: '0061234510', nama: 'Zahra Amelia Putri', jk: 'P', kelas_id: 3, no_hp: '085611110010', status: 'Aktif', is_active: true },
     ],
     jadwal: [
-      { id: 1, hari: 'Senin', jam: '07.00 - 08.30', kelas_id: 3, mapel: 'Matematika', guru_nama: 'Dra. Hj. Siti Aminah, M.Pd.', ruang: 'R. 301' },
-      { id: 2, hari: 'Senin', jam: '08.30 - 10.00', kelas_id: 3, mapel: 'Fisika', guru_nama: 'Abdul Rahman, S.Si.', ruang: 'Lab Fisika' },
-      { id: 3, hari: 'Selasa', jam: '07.00 - 08.30', kelas_id: 1, mapel: "Al-Qur'an Hadits", guru_nama: 'M. Hasan Basri, S.Pd.I.', ruang: 'R. 101' },
-      { id: 4, hari: 'Rabu', jam: '07.00 - 08.30', kelas_id: 2, mapel: 'Biologi', guru_nama: 'Nurul Hidayah, S.Pd., Gr.', ruang: 'Lab Biologi' },
-      { id: 5, hari: 'Kamis', jam: '08.30 - 10.00', kelas_id: 2, mapel: 'Fisika', guru_nama: 'Abdul Rahman, S.Si.', ruang: 'Lab Fisika' },
-      { id: 6, hari: 'Jumat', jam: '07.30 - 09.00', kelas_id: 3, mapel: 'Bahasa Arab', guru_nama: 'Ust. Abdurrahman, Lc., M.A.', ruang: 'R. 301' },
+      // Senin
+      { id: 1, hari: 'Senin', jam: '07.15–08.45', kelas_id: 3, mapel: 'Matematika', guru_nama: 'Dra. Hj. Siti Aminah, M.Pd.', ruang: 'R. 301' },
+      { id: 2, hari: 'Senin', jam: '08.45–10.15', kelas_id: 3, mapel: 'Fisika', guru_nama: 'Abdul Rahman, S.Si.', ruang: 'Lab Fisika' },
+      { id: 3, hari: 'Senin', jam: '07.15–08.45', kelas_id: 2, mapel: 'Biologi', guru_nama: 'Nurul Hidayah, S.Pd., Gr.', ruang: 'Lab Biologi' },
+      { id: 4, hari: 'Senin', jam: '10.35–12.05', kelas_id: 1, mapel: "Al-Qur'an Hadits", guru_nama: 'M. Hasan Basri, S.Pd.I.', ruang: 'R. 101' },
+      // Selasa
+      { id: 5, hari: 'Selasa', jam: '07.15–08.45', kelas_id: 1, mapel: 'Matematika', guru_nama: 'Dra. Hj. Siti Aminah, M.Pd.', ruang: 'R. 101' },
+      { id: 6, hari: 'Selasa', jam: '08.45–10.15', kelas_id: 2, mapel: 'Fisika', guru_nama: 'Abdul Rahman, S.Si.', ruang: 'Lab Fisika' },
+      { id: 7, hari: 'Selasa', jam: '10.35–12.05', kelas_id: 3, mapel: 'Bahasa Arab', guru_nama: 'Ust. Abdurrahman, Lc., M.A.', ruang: 'R. 301' },
+      // Rabu
+      { id: 8, hari: 'Rabu', jam: '07.15–08.45', kelas_id: 2, mapel: 'Matematika', guru_nama: 'Dra. Hj. Siti Aminah, M.Pd.', ruang: 'R. 201' },
+      { id: 9, hari: 'Rabu', jam: '08.45–10.15', kelas_id: 3, mapel: "Al-Qur'an Hadits", guru_nama: 'M. Hasan Basri, S.Pd.I.', ruang: 'R. 301' },
+      { id: 10, hari: 'Rabu', jam: '10.35–12.05', kelas_id: 1, mapel: 'Bahasa Arab', guru_nama: 'Ust. Abdurrahman, Lc., M.A.', ruang: 'R. 101' },
+      { id: 11, hari: 'Rabu', jam: '12.45–14.15', kelas_id: 2, mapel: 'Biologi', guru_nama: 'Nurul Hidayah, S.Pd., Gr.', ruang: 'Lab Biologi' },
+      // Kamis
+      { id: 12, hari: 'Kamis', jam: '07.15–08.45', kelas_id: 1, mapel: 'Fisika', guru_nama: 'Abdul Rahman, S.Si.', ruang: 'Lab Fisika' },
+      { id: 13, hari: 'Kamis', jam: '08.45–10.15', kelas_id: 2, mapel: 'Ekonomi', guru_nama: 'Dewi Kartika Sari, M.Pd.', ruang: 'R. 201' },
+      { id: 14, hari: 'Kamis', jam: '10.35–12.05', kelas_id: 3, mapel: 'Biologi', guru_nama: 'Nurul Hidayah, S.Pd., Gr.', ruang: 'Lab Biologi' },
+      // Jumat
+      { id: 15, hari: 'Jumat', jam: '07.15–08.45', kelas_id: 2, mapel: "Al-Qur'an Hadits", guru_nama: 'M. Hasan Basri, S.Pd.I.', ruang: 'R. 201' },
+      // Sabtu
+      { id: 16, hari: 'Sabtu', jam: '08.45–10.15', kelas_id: 1, mapel: 'Ekonomi', guru_nama: 'Dewi Kartika Sari, M.Pd.', ruang: 'R. 101' },
     ],
+    // Sengaja membiarkan XI-MIPA 1 (kelas_id: 2) belum diabsen hari ini agar Kondisi A & B dapat diuji langsung
     absensi: [
       { id: 1, tanggal: today, siswa_id: 1, kelas_id: 1, status: 'Hadir', keterangan: '' },
       { id: 2, tanggal: today, siswa_id: 2, kelas_id: 1, status: 'Hadir', keterangan: '' },
       { id: 3, tanggal: today, siswa_id: 3, kelas_id: 1, status: 'Izin', keterangan: 'Lomba MTQ Kabupaten' },
-      { id: 4, tanggal: today, siswa_id: 4, kelas_id: 2, status: 'Hadir', keterangan: '' },
-      { id: 5, tanggal: today, siswa_id: 5, kelas_id: 2, status: 'Alpha', keterangan: 'Belum ada keterangan' },
-      { id: 6, tanggal: today, siswa_id: 6, kelas_id: 2, status: 'Hadir', keterangan: '' },
-      { id: 7, tanggal: today, siswa_id: 7, kelas_id: 3, status: 'Hadir', keterangan: '' },
-      { id: 8, tanggal: today, siswa_id: 8, kelas_id: 3, status: 'Hadir', keterangan: '' },
-      { id: 9, tanggal: today, siswa_id: 9, kelas_id: 3, status: 'Sakit', keterangan: 'Demam (surat dokter)' },
-      { id: 10, tanggal: today, siswa_id: 10, kelas_id: 3, status: 'Hadir', keterangan: '' },
+      { id: 4, tanggal: today, siswa_id: 7, kelas_id: 3, status: 'Hadir', keterangan: '' },
+      { id: 5, tanggal: today, siswa_id: 8, kelas_id: 3, status: 'Hadir', keterangan: '' },
+      { id: 6, tanggal: today, siswa_id: 9, kelas_id: 3, status: 'Sakit', keterangan: 'Demam (surat dokter)' },
+      { id: 7, tanggal: today, siswa_id: 10, kelas_id: 3, status: 'Hadir', keterangan: '' },
     ],
     jurnal_mengajar: [
       {
@@ -147,8 +165,9 @@ export function buildDemoSeed(): AcademicDataState {
         guru_nama: 'Dra. Hj. Siti Aminah, M.Pd.',
         kelas_id: 3,
         mapel: 'Matematika',
-        jam_ke: '07.00 - 08.30',
+        jam_ke: '07.15–08.45',
         materi: 'Integral Tentu & Aplikasi Luas Daerah',
+        metode: 'Diskusi kelompok & latihan soal terstruktur',
         catatan: 'Diskusi kelompok berjalan aktif dan kondusif.',
         status_guru: 'Hadir',
         siswa_tidak_hadir: 'Muhammad Rayhan (Sakit)',
@@ -161,8 +180,9 @@ export function buildDemoSeed(): AcademicDataState {
         guru_nama: 'Abdul Rahman, S.Si.',
         kelas_id: 3,
         mapel: 'Fisika',
-        jam_ke: '08.30 - 10.00',
+        jam_ke: '08.45–10.15',
         materi: 'Induksi Elektromagnetik & Hukum Faraday',
+        metode: 'Praktikum laboratorium sederhana',
         catatan: 'Praktikum sederhana menggunakan kumparan berhasil.',
         status_guru: 'Hadir',
         siswa_tidak_hadir: 'Muhammad Rayhan (Sakit)',

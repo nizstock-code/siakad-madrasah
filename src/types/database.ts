@@ -43,7 +43,7 @@ export type JenisKelamin = 'L' | 'P';
 export type StatusSiswa = 'Aktif' | 'Lulus' | 'Pindah' | 'Nonaktif';
 export type StatusGuru = 'Aktif' | 'Cuti' | 'Pensiun' | 'Nonaktif';
 export type Hari = 'Senin' | 'Selasa' | 'Rabu' | 'Kamis' | 'Jumat' | 'Sabtu';
-export type StatusAbsensi = 'Hadir' | 'Sakit' | 'Izin' | 'Alpha';
+export type StatusAbsensi = 'Hadir' | 'Sakit' | 'Izin' | 'Alpha' | 'Terlambat';
 export type StatusAbsensiGuru = 'Hadir' | 'Sakit' | 'Izin' | 'Dinas Luar' | 'Alpha';
 export type StatusJurnalGuru = 'Hadir' | 'Izin' | 'Sakit' | 'Tugas Luar' | 'Digantikan';
 export type StatusVerifikasi = 'Menunggu' | 'Terverifikasi' | 'Ditolak';
@@ -159,6 +159,7 @@ export interface JurnalMengajar {
   mapel: string;
   jam_ke: string;
   materi: string;
+  metode?: string;
   catatan: string;
   status_guru: StatusJurnalGuru;
   siswa_tidak_hadir: string;

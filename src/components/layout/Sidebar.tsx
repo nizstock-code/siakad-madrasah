@@ -228,6 +228,14 @@ export function Sidebar({
                   if (effectiveRole === 'kepsek' && key === 'guru') {
                     label = 'Monitoring Guru';
                   }
+                  if (
+                    key === 'jadwal' &&
+                    (effectiveRole === 'guru' ||
+                      effectiveRole === 'wali_kelas' ||
+                      effectiveRole === 'waka_kesiswaan')
+                  ) {
+                    label = 'Jadwal Saya';
+                  }
 
                   const isActive = activePage === key;
                   const showBadge = def.hasBadge && absStats.nonHadir > 0;

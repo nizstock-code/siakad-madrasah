@@ -1442,3 +1442,37 @@ set
 where lower(trim(nama)) = 'administrator tu'
   and role = 'admin';
 
+-- =============================================================================
+-- MIGRASI 005: STATUS ABSENSI 'Terlambat' + KOLOM metode JURNAL + RLS JADWAL
+-- Aman dijalankan ulang (idempotent)
+-- =============================================================================
+
+alter table public.absensi
+  drop constraint if exists absensi_status_check;
+
+alter table public.absensi
+  add constraint absensi_status_check
+  check (status in ('Hadir', 'Sakit', 'Izin', 'Alpha', 'Terlambat'));
+
+alter table public.jurnal_mengajar
+  add column if not exists metode text not null default '';
+
+drop policy if exists "jadwal_select_scoped" on public.jadwal;
+create policy "jadwal_select_scoped"
+  on public.jadwal for select to authenticated
+  using (
+    private.has_any_role(array['admin', 'kepsek', 'waka_kurikulum', 'waka_kesiswaan', 'wali_kelas'])
+    or (
+      private.has_any_role(array['guru'])
+      and (
+        private.current_user_mapel() is null
+        or lower(trim(mapel)) = lower(private.current_user_mapel())
+        or lower(trim(guru_nama)) = lower(trim(coalesce(
+          (select p.nama from public.pengguna p where p.id = (select auth.uid()) limit 1),
+          ''
+        )))
+      )
+    )
+  );
+
+

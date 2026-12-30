@@ -332,7 +332,7 @@ export const MENU_DEFS: Record<MenuKey, MenuDef> = {
   kelas: { label: 'Manajemen Kelas', icon: 'school' },
   jadwal: { label: 'Jadwal Pelajaran', icon: 'calendar-days' },
   absensi: { label: 'Absensi Siswa', icon: 'clipboard-check', hasBadge: true },
-  jurnal: { label: 'Jurnal Mengajar', icon: 'book-open' },
+  jurnal: { label: 'Presensi & Jurnal', icon: 'book-open' },
   absensi_guru: { label: 'Absensi Guru', icon: 'user-check' },
   nilai: { label: 'Input Nilai & Rapor', icon: 'file-spreadsheet' },
   kesiswaan: { label: 'Poin & Prestasi', icon: 'award' },

@@ -29,12 +29,13 @@ import { RaporModal } from '../components/ui/RaporModal';
 
 interface DashboardPageProps {
   onNavigate: (page: MenuKey) => void;
+  onOpenJurnalForJadwal?: (jadwalId: number) => void;
 }
 
 type RangeKey = 'mingguan' | 'bulanan' | 'semester';
 type RoleTab = 'jabatan' | 'mengajar';
 
-export function DashboardPage({ onNavigate }: DashboardPageProps) {
+export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPageProps) {
   const { profile, effectiveRole, effectiveRoles, isDualRole, hasMenu, hasRole } = useAuth();
   const {
     data,
@@ -530,7 +531,9 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                 {hasMenu('jurnal') && (
                   <button
                     type="button"
-                    onClick={() => onNavigate('jurnal')}
+                    onClick={() =>
+                      onOpenJurnalForJadwal ? onOpenJurnalForJadwal(j.id) : onNavigate('jurnal')
+                    }
                     className={`w-full py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
                       done ? 'glass-pill hover:brightness-95' : 'btn-brand'
                     }`}

@@ -17,6 +17,7 @@ import type {
   AcademicDataState,
   DomainTable,
   Guru,
+  Jadwal,
   Kelas,
   Pengaturan,
   Pengguna,
@@ -30,6 +31,7 @@ interface AbsensiStats {
   sakit: number;
   izin: number;
   alpha: number;
+  terlambat: number;
   nonHadir: number;
   totalRec: number;
 }
@@ -52,6 +54,9 @@ interface DataContextValue {
     payload: T
   ) => Promise<void>;
   deleteRow: (table: Exclude<DomainTable, 'pengaturan'>, id: number | string) => Promise<void>;
+  replaceAllJadwal: (
+    rows: Array<Omit<Jadwal, 'id' | 'created_at' | 'updated_at'>>
+  ) => Promise<void>;
   savePengaturan: (
     payload: Omit<Pengaturan, 'id' | 'created_at' | 'updated_at'>
   ) => Promise<void>;
@@ -273,7 +278,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setIsFetching(true);
       try {
         const { error } = await client.from(table).insert([clean]);
-        if (error) throw error;
+        if (error) {
+          const msgLower = error.message.toLowerCase();
+          if (table === 'jurnal_mengajar' && (error.code === '42703' || error.code === 'PGRST204' || msgLower.includes('metode'))) {
+            const withoutMetode = { ...clean };
+            delete withoutMetode.metode;
+            const { error: retryErr } = await client.from(table).insert([withoutMetode]);
+            if (retryErr) throw retryErr;
+          } else {
+            throw error;
+          }
+        }
         await refreshAll();
       } finally {
         setIsFetching(false);
@@ -322,7 +337,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setIsFetching(true);
       try {
         const { error } = await client.from(table).update(clean).eq('id', id);
-        if (error) throw error;
+        if (error) {
+          const msgLower = error.message.toLowerCase();
+          if (table === 'jurnal_mengajar' && (error.code === '42703' || error.code === 'PGRST204' || msgLower.includes('metode'))) {
+            const withoutMetode = { ...clean };
+            delete withoutMetode.metode;
+            const { error: retryErr } = await client.from(table).update(withoutMetode).eq('id', id);
+            if (retryErr) throw retryErr;
+          } else {
+            throw error;
+          }
+        }
         await refreshAll();
         if (table === 'pengguna' && profile && String(id) === String(profile.id)) {
           await refreshProfile();
@@ -357,6 +382,40 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
     },
     [isDemoMode, mutateDemo, refreshAll]
+  );
+
+  const replaceAllJadwal = useCallback(
+    async (rows: Array<Omit<Jadwal, 'id' | 'created_at' | 'updated_at'>>) => {
+      if (rows.length === 0) return;
+
+      if (isDemoMode) {
+        mutateDemo((prev) => ({
+          ...prev,
+          jadwal: rows.map((row, idx) => ({
+            ...row,
+            id: idx + 1,
+          })),
+        }));
+        return;
+      }
+
+      const client = requireSupabase();
+      setIsFetching(true);
+      try {
+        const oldIds = data.jadwal.map((j) => j.id);
+        const { error: insErr } = await client.from('jadwal').insert(rows);
+        if (insErr) throw insErr;
+
+        if (oldIds.length > 0) {
+          const { error: delErr } = await client.from('jadwal').delete().in('id', oldIds);
+          if (delErr) throw delErr;
+        }
+        await refreshAll();
+      } finally {
+        setIsFetching(false);
+      }
+    },
+    [isDemoMode, mutateDemo, data.jadwal, refreshAll]
   );
 
   const savePengaturan = useCallback(
@@ -549,9 +608,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const sakit = records.filter((a) => a.status === 'Sakit').length;
       const izin = records.filter((a) => a.status === 'Izin').length;
       const alpha = records.filter((a) => a.status === 'Alpha').length;
+      const terlambat = records.filter((a) => a.status === 'Terlambat').length;
       const nonHadir = sakit + izin + alpha;
-      const pct = records.length ? Math.round((hadir / records.length) * 100) : 0;
-      return { pct, hadir, sakit, izin, alpha, nonHadir, totalRec: records.length };
+      const pct = records.length ? Math.round(((hadir + terlambat) / records.length) * 100) : 0;
+      return { pct, hadir, sakit, izin, alpha, terlambat, nonHadir, totalRec: records.length };
     },
     [data.absensi, todayISO]
   );
@@ -568,6 +628,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       insertRow,
       updateRow,
       deleteRow,
+      replaceAllJadwal,
       savePengaturan,
       upsertAbsensiBatch,
       upsertAbsensiGuruBatch,
@@ -588,6 +649,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       insertRow,
       updateRow,
       deleteRow,
+      replaceAllJadwal,
       savePengaturan,
       upsertAbsensiBatch,
       upsertAbsensiGuruBatch,

@@ -28,6 +28,7 @@ function AuthenticatedWorkspace() {
   const { profile, effectiveRole, hasMenu } = useAuth();
   const { isFetching } = useData();
   const [activePage, setActivePage] = useState<MenuKey>('dashboard');
+  const [selectedJadwalId, setSelectedJadwalId] = useState<number | null>(null);
 
   // Pastikan halaman aktif selalu sesuai izin role saat profil / pratinjau peran berubah
   useEffect(() => {
@@ -41,10 +42,20 @@ function AuthenticatedWorkspace() {
     setActivePage(page);
   };
 
+  const handleOpenJurnalForJadwal = (jadwalId: number) => {
+    setSelectedJadwalId(jadwalId);
+    handleNavigate('jurnal');
+  };
+
   const renderPage = () => {
     switch (activePage) {
       case 'dashboard':
-        return <DashboardPage onNavigate={handleNavigate} />;
+        return (
+          <DashboardPage
+            onNavigate={handleNavigate}
+            onOpenJurnalForJadwal={handleOpenJurnalForJadwal}
+          />
+        );
       case 'siswa':
         return <SiswaPage />;
       case 'guru':
@@ -52,11 +63,11 @@ function AuthenticatedWorkspace() {
       case 'kelas':
         return <KelasPage />;
       case 'jadwal':
-        return <JadwalPage />;
+        return <JadwalPage onSelectJadwalForJurnal={handleOpenJurnalForJadwal} />;
       case 'absensi':
         return <AbsensiPage />;
       case 'jurnal':
-        return <JurnalPage />;
+        return <JurnalPage initialJadwalId={selectedJadwalId} />;
       case 'absensi_guru':
         return <AbsensiGuruPage />;
       case 'nilai':

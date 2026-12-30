@@ -1,32 +1,68 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { AlertTriangle, Edit3, Plus, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Edit3,
+  LayoutGrid,
+  List,
+  Plus,
+  Sparkles,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
 import { HARI_LIST, MAPEL_LIST } from '../lib/constants';
 import { isJamOverlap } from '../lib/format';
+import {
+  analyzeScheduleConflicts,
+  CANONICAL_SLOTS_2JP,
+  estimateJpFromJam,
+  formatJamDisplay,
+  getGridSlotsForSchedules,
+  getJadwalForTeacher,
+  getMapelRumpun,
+  matchJadwalToSlotIndex,
+  RUMPUN_LIST,
+  RUMPUN_META,
+} from '../lib/scheduleUtils';
 import { jadwalSchema } from '../lib/validation';
 import type { Hari, Jadwal } from '../types/database';
+import { AutoSchedulerModal } from '../components/ui/AutoSchedulerModal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
 
-export function JadwalPage() {
+interface JadwalPageProps {
+  onSelectJadwalForJurnal?: (jadwalId: number) => void;
+}
+
+type ManagerViewMode = 'matrix_kelas' | 'matrix_guru' | 'kartu';
+type PageTab = 'jadwal_saya' | 'manajemen';
+
+export function JadwalPage({ onSelectJadwalForJurnal }: JadwalPageProps) {
   const { profile, canEdit, hasRole } = useAuth();
-  const { data, getKelasById, insertRow, updateRow, deleteRow } = useData();
+  const { data, todayISO, getKelasById, insertRow, updateRow, deleteRow } = useData();
   const { showToast } = useToast();
 
   const editable = canEdit('jadwal');
-  const isOnlyGuru =
-    hasRole('guru') &&
-    !hasRole('admin') &&
-    !hasRole('kepsek') &&
-    !hasRole('waka_kurikulum') &&
-    !hasRole('waka_kesiswaan') &&
-    !hasRole('wali_kelas');
+  const isTeacherCapable =
+    hasRole('guru') || hasRole('wali_kelas') || hasRole('waka_kesiswaan');
+  const isReadOnlySupervisor = hasRole('kepsek') && !editable && !isTeacherCapable;
 
+  // Waka Kurikulum yg merangkap Guru dapat berpindah antara "Manajemen Jadwal" & "Jadwal Saya"
+  const [pageTab, setPageTab] = useState<PageTab>(() =>
+    editable ? 'manajemen' : 'jadwal_saya'
+  );
+  const [managerView, setManagerView] = useState<ManagerViewMode>('matrix_kelas');
+  const [selectedKelasId, setSelectedKelasId] = useState<string>('');
+  const [selectedGuru, setSelectedGuru] = useState<string>('');
   const [filterHari, setFilterHari] = useState<'Semua' | Hari>('Semua');
-  const [filterKelas, setFilterKelas] = useState('');
+
+  const [autoOpen, setAutoOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Jadwal | null>(null);
   const [deleting, setDeleting] = useState<Jadwal | null>(null);
@@ -34,29 +70,60 @@ export function JadwalPage() {
 
   const [form, setForm] = useState({
     hari: 'Senin' as Hari,
-    jam: '07.00 - 08.30',
+    jam: '07.15–08.45',
     kelas_id: '',
     mapel: '',
     guru_nama: '',
     ruang: '',
   });
 
-  const filtered = useMemo(() => {
-    return data.jadwal.filter((j) => {
-      if (
-        isOnlyGuru &&
-        profile?.mapel_ampu &&
-        j.mapel.toLowerCase() !== profile.mapel_ampu.toLowerCase()
-      ) {
-        return false;
-      }
-      const matchH = filterHari === 'Semua' || j.hari === filterHari;
-      const matchK = !filterKelas || String(j.kelas_id) === filterKelas;
-      return matchH && matchK;
-    });
-  }, [data.jadwal, isOnlyGuru, profile, filterHari, filterKelas]);
+  const kelasNameById = useMemo(() => {
+    const m = new Map<number, string>();
+    data.kelas.forEach((k) => m.set(k.id, k.nama_kelas));
+    return m;
+  }, [data.kelas]);
 
-  // Deteksi bentrok jadwal (kelas, guru, atau ruang pada hari & jam yang bertumpuk)
+  const activeKelasId = useMemo(() => {
+    if (selectedKelasId && data.kelas.some((k) => String(k.id) === selectedKelasId)) {
+      return Number(selectedKelasId);
+    }
+    return data.kelas[0]?.id ?? null;
+  }, [selectedKelasId, data.kelas]);
+
+  const activeGuruNama = useMemo(() => {
+    if (selectedGuru) return selectedGuru;
+    return data.guru[0]?.nama ?? '';
+  }, [selectedGuru, data.guru]);
+
+  // Jadwal milik guru aktif untuk halaman "Jadwal Saya"
+  const myJadwal = useMemo(
+    () => getJadwalForTeacher(data.jadwal, profile, data.guru),
+    [data.jadwal, profile, data.guru]
+  );
+
+  const myTotalJp = useMemo(
+    () => myJadwal.reduce((acc, j) => acc + estimateJpFromJam(j.jam), 0),
+    [myJadwal]
+  );
+
+  // Status keterisian jurnal per slot (hari ini)
+  const jurnalTodayByJadwal = useMemo(() => {
+    const set = new Set<number>();
+    data.jurnal_mengajar.forEach((jm) => {
+      if (String(jm.tanggal).slice(0, 10) === todayISO && jm.jadwal_id) {
+        set.add(jm.jadwal_id);
+      }
+    });
+    return set;
+  }, [data.jurnal_mengajar, todayISO]);
+
+  // Analisis bentrok global untuk Manajemen Jadwal
+  const globalAnalysis = useMemo(
+    () => analyzeScheduleConflicts(data.jadwal, kelasNameById),
+    [data.jadwal, kelasNameById]
+  );
+
+  // Deteksi bentrok pada form modal manual
   const conflicts = useMemo(() => {
     if (!modalOpen || !form.hari || !form.jam || !form.kelas_id) return [];
     const targetKelasId = Number(form.kelas_id);
@@ -71,26 +138,35 @@ export function JadwalPage() {
 
       const kName = getKelasById(existing.kelas_id)?.nama_kelas ?? `Kelas #${existing.kelas_id}`;
       if (existing.kelas_id === targetKelasId) {
-        hits.push(`Bentrok kelas ${kName} (${existing.jam} • ${existing.mapel})`);
+        hits.push(`Bentrok kelas ${kName} (${formatJamDisplay(existing.jam)} • ${existing.mapel})`);
       }
       if (targetGuru && existing.guru_nama.trim().toLowerCase() === targetGuru) {
-        hits.push(`Bentrok guru ${existing.guru_nama} sedang mengajar di ${kName} (${existing.jam})`);
+        hits.push(
+          `Bentrok guru ${existing.guru_nama} sedang mengajar di ${kName} (${formatJamDisplay(existing.jam)})`
+        );
       }
       if (targetRuang && existing.ruang.trim().toLowerCase() === targetRuang) {
-        hits.push(`Bentrok ruang ${existing.ruang} dipakai ${kName} (${existing.jam})`);
+        hits.push(`Bentrok ruang ${existing.ruang} dipakai ${kName} (${formatJamDisplay(existing.jam)})`);
       }
     });
     return hits;
   }, [modalOpen, form, data.jadwal, editing, getKelasById]);
 
-  const openCreate = () => {
+  const openCreate = (preset?: { hari?: Hari; jam?: string; kelas_id?: number; guru_nama?: string }) => {
     setEditing(null);
+    const matchedGuru = preset?.guru_nama
+      ? data.guru.find((g) => g.nama === preset.guru_nama)
+      : data.guru[0];
     setForm({
-      hari: 'Senin',
-      jam: '07.00 - 08.30',
-      kelas_id: data.kelas[0] ? String(data.kelas[0].id) : '',
-      mapel: MAPEL_LIST[0],
-      guru_nama: data.guru[0]?.nama || '',
+      hari: preset?.hari ?? 'Senin',
+      jam: preset?.jam ?? '07.15–08.45',
+      kelas_id: preset?.kelas_id
+        ? String(preset.kelas_id)
+        : data.kelas[0]
+          ? String(data.kelas[0].id)
+          : '',
+      mapel: matchedGuru?.mapel ?? MAPEL_LIST[0],
+      guru_nama: preset?.guru_nama ?? data.guru[0]?.nama ?? '',
       ruang: '',
     });
     setModalOpen(true);
@@ -156,128 +232,684 @@ export function JadwalPage() {
     }
   };
 
+  const showMyScheduleView =
+    !isReadOnlySupervisor && (!editable || (editable && isTeacherCapable && pageTab === 'jadwal_saya'));
+
+  const gridSlotsMy = useMemo(() => getGridSlotsForSchedules(myJadwal), [myJadwal]);
+  const slotModeMy: '2jp' | '1jp' = gridSlotsMy.length > 4 ? '1jp' : '2jp';
+
+  const gridSlotsAll = useMemo(() => getGridSlotsForSchedules(data.jadwal), [data.jadwal]);
+  const slotModeAll: '2jp' | '1jp' = gridSlotsAll.length > 4 ? '1jp' : '2jp';
+
+  const filteredCards = useMemo(() => {
+    return data.jadwal.filter((j) => {
+      const matchH = filterHari === 'Semua' || j.hari === filterHari;
+      const matchK = !selectedKelasId || String(j.kelas_id) === selectedKelasId;
+      return matchH && matchK;
+    });
+  }, [data.jadwal, filterHari, selectedKelasId]);
+
+  const renderLegend = () => (
+    <div
+      className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t"
+      style={{ borderColor: 'var(--row-divider)' }}
+    >
+      <div className="flex flex-wrap items-center gap-3.5">
+        {RUMPUN_LIST.map((rk) => {
+          const meta = RUMPUN_META[rk];
+          return (
+            <div
+              key={rk}
+              className="inline-flex items-center gap-2 text-xs font-bold"
+              style={{ color: 'var(--ink-muted)' }}
+              title={meta.description}
+            >
+              <span
+                className={`${meta.cardClass} w-3.5 h-3.5 rounded-md inline-block shrink-0`}
+              />
+              <span>{meta.label}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-soft)' }}>
+        Klik kotak berwarna untuk membuka Presensi &amp; Jurnal atau mengedit slot.
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
+      {/* Header Halaman */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#23213D]">Jadwal Pelajaran</h1>
-          <p className="text-sm text-[#6E6D86]">
-            {isOnlyGuru && profile?.mapel_ampu
-              ? `Jadwal mengajar mapel ${profile.mapel_ampu}.`
-              : 'Jadwal KBM seluruh kelas dengan deteksi bentrok otomatis (kelas, guru, & ruang).'}
+          <h1 className="text-2xl font-extrabold" style={{ color: 'var(--ink)' }}>
+            {showMyScheduleView ? 'Jadwal Saya' : 'Manajemen Jadwal Pelajaran'}
+          </h1>
+          <p className="text-sm mt-0.5" style={{ color: 'var(--ink-muted)' }}>
+            {showMyScheduleView
+              ? `${myTotalJp} jam pelajaran per pekan. Pilih satu jam untuk mengisi presensi dan jurnal.`
+              : 'Susun jadwal KBM bebas bentrok untuk seluruh kelas dan terbitkan langsung ke halaman Jadwal Saya guru.'}
           </p>
         </div>
-        {editable && (
-          <button
-            type="button"
-            onClick={openCreate}
-            className="btn-brand px-5 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 self-start cursor-pointer"
-          >
-            <Plus className="w-4 h-4" /> Tambah Jadwal
-          </button>
-        )}
-      </div>
 
-      <div className="glass-card p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5">
-            {(['Semua', ...HARI_LIST] as const).map((h) => (
+        <div className="flex flex-wrap items-center gap-2">
+          {editable && isTeacherCapable && (
+            <div className="glass-pill p-1 rounded-full inline-flex items-center gap-1">
               <button
-                key={h}
                 type="button"
-                onClick={() => setFilterHari(h)}
-                className={`px-3.5 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
-                  filterHari === h ? 'btn-brand' : 'glass-pill hover:brightness-95'
+                onClick={() => setPageTab('manajemen')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  pageTab === 'manajemen' ? 'btn-brand' : 'hover:bg-[var(--surface-hover)]'
                 }`}
               >
-                {h}
+                Manajemen
               </button>
-            ))}
-          </div>
-          <select
-            value={filterKelas}
-            onChange={(e) => setFilterKelas(e.target.value)}
-            className="glass-input px-4 py-2 rounded-full text-xs font-bold"
-          >
-            <option value="">Semua Kelas</option>
-            {data.kelas.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.nama_kelas}
-              </option>
-            ))}
-          </select>
-        </div>
+              <button
+                type="button"
+                onClick={() => setPageTab('jadwal_saya')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  pageTab === 'jadwal_saya' ? 'btn-brand' : 'hover:bg-[var(--surface-hover)]'
+                }`}
+              >
+                Jadwal Saya
+              </button>
+            </div>
+          )}
 
-        {filtered.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filtered.map((j) => {
-              const kelas = getKelasById(j.kelas_id);
-              return (
-                <div
-                  key={j.id}
-                  className="p-4 rounded-[22px] border space-y-2"
-                  style={{
-                    background: 'var(--surface-subtle)',
-                    borderColor: 'var(--row-divider)',
-                  }}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#EFEAFF] text-[#6D58C8]">
-                      {j.hari}
-                    </span>
-                    <span className="text-xs font-bold text-[#6E6D86] tabular-nums">{j.jam}</span>
-                  </div>
-                  <h4 className="text-[15px] font-extrabold text-[#23213D]">{j.mapel}</h4>
-                  <div className="text-xs text-[#6E6D86]">
-                    Guru: <strong className="text-[#23213D]">{j.guru_nama}</strong>
-                  </div>
-                  <div
-                    className="flex items-center justify-between text-[11px] pt-2 border-t text-[#6E6D86]"
-                    style={{ borderColor: 'var(--row-divider)' }}
-                  >
-                    <span>
-                      {kelas ? kelas.nama_kelas : '-'} • {j.ruang || '-'}
-                    </span>
-                    {editable && (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(j)}
-                          className="p-1.5 rounded-lg bg-[#E7F1FF] text-[#2563EB] hover:brightness-95 cursor-pointer"
-                          aria-label="Edit jadwal"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleting(j)}
-                          className="p-1.5 rounded-lg bg-[#FFEBE5] text-[#E05A40] hover:brightness-95 cursor-pointer"
-                          aria-label="Hapus jadwal"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <EmptyState title="Tidak ada jadwal pada filter ini" />
-        )}
+          {editable && (
+            <>
+              <button
+                type="button"
+                onClick={() => setAutoOpen(true)}
+                className="btn-brand px-5 py-2.5 rounded-full text-xs font-bold inline-flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2"
+              >
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                Buat Jadwal Otomatis
+              </button>
+              <button
+                type="button"
+                onClick={() => openCreate()}
+                className="glass-pill px-4 py-2.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-95 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" /> Tambah Manual
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
+      {/* =====================================================================
+          TAMPILAN 1: "JADWAL SAYA" (GRID MATRIX MINGGUAN PREMIUM)
+         ===================================================================== */}
+      {showMyScheduleView && (
+        <div className="glass-card p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
+              <CalendarDays className="w-4 h-4" style={{ color: 'var(--brand)' }} aria-hidden="true" />
+              <span className="tabular-nums">
+                {myJadwal.length} sesi mengajar • {myTotalJp} JP / pekan
+              </span>
+            </div>
+            <span className="glass-pill px-3 py-1 rounded-full text-[11px] font-bold tabular-nums">
+              {myJadwal.filter((j) => jurnalTodayByJadwal.has(j.id)).length} Terisi hari ini
+            </span>
+          </div>
+
+          {myJadwal.length === 0 ? (
+            <EmptyState
+              icon={CalendarDays}
+              title="Belum ada jadwal mengajar terbit"
+              description="Hubungi Waka Kurikulum untuk menerbitkan jadwal pelajaran Anda."
+            />
+          ) : (
+            <div
+              className="overflow-x-auto rounded-2xl border -mx-1 sm:mx-0"
+              style={{ borderColor: 'var(--row-divider)' }}
+            >
+              <table className="w-full border-collapse min-w-[820px]">
+                <thead>
+                  <tr
+                    className="text-[11px] uppercase tracking-wider"
+                    style={{ background: 'var(--table-head-bg)', color: 'var(--ink-muted)' }}
+                  >
+                    <th
+                      className="py-3 px-3.5 text-left font-bold sticky left-0 z-10 w-[138px] border-r"
+                      style={{ background: 'var(--table-head-bg)', borderColor: 'var(--row-divider)' }}
+                    >
+                      Jam Pelajaran
+                    </th>
+                    {HARI_LIST.map((hari) => (
+                      <th key={hari} className="py-3 px-2.5 text-center font-bold min-w-[116px]">
+                        {hari}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {gridSlotsMy.map((slot, slotIdx) => (
+                    <tr
+                      key={slot.key}
+                      className="border-t"
+                      style={{ borderColor: 'var(--row-divider)' }}
+                    >
+                      <td
+                        className="py-3 px-3.5 sticky left-0 z-10 align-middle border-r"
+                        style={{
+                          background: 'var(--surface-strong)',
+                          borderColor: 'var(--row-divider)',
+                        }}
+                      >
+                        <div className="text-xs font-extrabold" style={{ color: 'var(--ink)' }}>
+                          {slot.label}
+                        </div>
+                        <div
+                          className="text-[11px] font-mono tabular-nums mt-0.5"
+                          style={{ color: 'var(--ink-muted)' }}
+                        >
+                          {slot.jam}
+                        </div>
+                      </td>
+
+                      {HARI_LIST.map((hari) => {
+                        const cellItems = myJadwal.filter(
+                          (j) =>
+                            j.hari === hari &&
+                            matchJadwalToSlotIndex(j.jam, slotModeMy) === slotIdx
+                        );
+
+                        if (cellItems.length === 0) {
+                          return (
+                            <td key={hari} className="p-2 align-top">
+                              <div className="schedule-empty-cell h-[84px] rounded-2xl flex items-center justify-center text-[11px] font-semibold">
+                                Kosong
+                              </div>
+                            </td>
+                          );
+                        }
+
+                        return (
+                          <td key={hari} className="p-2 align-top space-y-1.5">
+                            {cellItems.map((j) => {
+                              const rumpun = RUMPUN_META[getMapelRumpun(j.mapel)];
+                              const kelasNama = getKelasById(j.kelas_id)?.nama_kelas ?? '-';
+                              const isDone = jurnalTodayByJadwal.has(j.id);
+                              return (
+                                <button
+                                  key={j.id}
+                                  type="button"
+                                  onClick={() => onSelectJadwalForJurnal?.(j.id)}
+                                  className={`${rumpun.cardClass} w-full min-h-[84px] p-2.5 rounded-2xl text-left flex flex-col justify-between gap-1.5 hover:brightness-95 active:scale-[0.985] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]`}
+                                >
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-extrabold leading-tight truncate">
+                                      {kelasNama}
+                                    </div>
+                                    <div className="schedule-card-sub text-[10.5px] font-semibold truncate mt-0.5">
+                                      {j.mapel}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-extrabold ${
+                                        isDone
+                                          ? 'bg-emerald-600 text-white'
+                                          : 'bg-black/10 text-current'
+                                      }`}
+                                    >
+                                      {isDone ? (
+                                        <CheckCircle2 className="w-2.5 h-2.5" aria-hidden="true" />
+                                      ) : (
+                                        <Clock className="w-2.5 h-2.5" aria-hidden="true" />
+                                      )}
+                                      {isDone ? 'Terisi' : 'Belum diisi'}
+                                    </span>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {renderLegend()}
+        </div>
+      )}
+
+      {/* =====================================================================
+          TAMPILAN 2: MANAJEMEN JADWAL (WAKA KURIKULUM, ADMIN, & KEPSEK)
+         ===================================================================== */}
+      {!showMyScheduleView && (
+        <div className="glass-card p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Status Analisis Bentrok Global */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold tabular-nums border ${
+                  globalAnalysis.conflictCount === 0
+                    ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/35'
+                    : 'bg-rose-500/15 text-rose-600 border-rose-500/35'
+                }`}
+              >
+                {globalAnalysis.conflictCount === 0 ? (
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                Analisis Bentrok: {globalAnalysis.conflictCount} Kres
+              </span>
+              <span className="glass-pill px-3 py-1 rounded-full text-[11px] font-bold tabular-nums">
+                {data.jadwal.length} Slot Aktif
+              </span>
+            </div>
+
+            {/* Switch Mode Pratinjau */}
+            <div className="glass-pill p-1 rounded-full inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setManagerView('matrix_kelas')}
+                className={`px-3 py-1.5 rounded-full text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                  managerView === 'matrix_kelas' ? 'btn-brand' : 'hover:bg-[var(--surface-hover)]'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" /> Per Kelas
+              </button>
+              <button
+                type="button"
+                onClick={() => setManagerView('matrix_guru')}
+                className={`px-3 py-1.5 rounded-full text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                  managerView === 'matrix_guru' ? 'btn-brand' : 'hover:bg-[var(--surface-hover)]'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" aria-hidden="true" /> Per Guru
+              </button>
+              <button
+                type="button"
+                onClick={() => setManagerView('kartu')}
+                className={`px-3 py-1.5 rounded-full text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                  managerView === 'kartu' ? 'btn-brand' : 'hover:bg-[var(--surface-hover)]'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" aria-hidden="true" /> Daftar
+              </button>
+            </div>
+          </div>
+
+          {/* Matrix Per Kelas */}
+          {managerView === 'matrix_kelas' && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {data.kelas.map((k) => (
+                    <button
+                      key={k.id}
+                      type="button"
+                      onClick={() => setSelectedKelasId(String(k.id))}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                        activeKelasId === k.id ? 'btn-brand' : 'glass-pill hover:brightness-95'
+                      }`}
+                    >
+                      {k.nama_kelas}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="overflow-x-auto rounded-2xl border" style={{ borderColor: 'var(--row-divider)' }}>
+                <table className="w-full border-collapse min-w-[820px]">
+                  <thead>
+                    <tr className="text-[11px] uppercase tracking-wider" style={{ background: 'var(--table-head-bg)', color: 'var(--ink-muted)' }}>
+                      <th
+                        className="py-3 px-3.5 text-left font-bold sticky left-0 z-10 w-[138px] border-r"
+                        style={{ background: 'var(--table-head-bg)', borderColor: 'var(--row-divider)' }}
+                      >
+                        Jam Pelajaran
+                      </th>
+                      {HARI_LIST.map((hari) => (
+                        <th key={hari} className="py-3 px-2.5 text-center font-bold min-w-[116px]">
+                          {hari}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {gridSlotsAll.map((slot, slotIdx) => (
+                      <tr key={slot.key} className="border-t" style={{ borderColor: 'var(--row-divider)' }}>
+                        <td
+                          className="py-3 px-3.5 sticky left-0 z-10 align-middle border-r"
+                          style={{ background: 'var(--surface-strong)', borderColor: 'var(--row-divider)' }}
+                        >
+                          <div className="text-xs font-extrabold" style={{ color: 'var(--ink)' }}>
+                            {slot.label}
+                          </div>
+                          <div className="text-[11px] font-mono tabular-nums mt-0.5" style={{ color: 'var(--ink-muted)' }}>
+                            {slot.jam}
+                          </div>
+                        </td>
+                        {HARI_LIST.map((hari) => {
+                          const cellItems = data.jadwal.filter(
+                            (j) =>
+                              j.kelas_id === activeKelasId &&
+                              j.hari === hari &&
+                              matchJadwalToSlotIndex(j.jam, slotModeAll) === slotIdx
+                          );
+
+                          if (cellItems.length === 0) {
+                            return (
+                              <td key={hari} className="p-2 align-top">
+                                {editable ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openCreate({
+                                        hari,
+                                        jam: slot.jam,
+                                        kelas_id: activeKelasId ?? undefined,
+                                      })
+                                    }
+                                    className="schedule-empty-cell w-full h-[78px] rounded-2xl flex items-center justify-center text-[11px] font-semibold hover:brightness-95 transition cursor-pointer"
+                                    title={`Tambah jadwal ${hari} ${slot.jam}`}
+                                  >
+                                    + Kosong
+                                  </button>
+                                ) : (
+                                  <div className="schedule-empty-cell h-[78px] rounded-2xl flex items-center justify-center text-[11px] font-semibold">
+                                    Kosong
+                                  </div>
+                                )}
+                              </td>
+                            );
+                          }
+
+                          return (
+                            <td key={hari} className="p-2 align-top space-y-1.5">
+                              {cellItems.map((j) => {
+                                const rumpun = RUMPUN_META[getMapelRumpun(j.mapel)];
+                                return (
+                                  <div
+                                    key={j.id}
+                                    className={`${rumpun.cardClass} min-h-[78px] p-2.5 rounded-2xl flex flex-col justify-between gap-1`}
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="text-xs font-extrabold leading-tight truncate">
+                                        {j.mapel}
+                                      </div>
+                                      <div className="schedule-card-sub text-[10.5px] font-semibold truncate mt-0.5">
+                                        {j.guru_nama}
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-1 pt-0.5">
+                                      <span className="schedule-card-sub text-[10px] font-mono truncate">
+                                        {j.ruang || '-'}
+                                      </span>
+                                      {editable && (
+                                        <div className="flex items-center gap-1">
+                                          <button
+                                            type="button"
+                                            onClick={() => openEdit(j)}
+                                            aria-label="Edit slot jadwal"
+                                            className="p-1 rounded-lg bg-white/55 hover:bg-white/85 text-slate-800 cursor-pointer"
+                                          >
+                                            <Edit3 className="w-3 h-3" aria-hidden="true" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setDeleting(j)}
+                                            aria-label="Hapus slot jadwal"
+                                            className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-700 cursor-pointer"
+                                          >
+                                            <Trash2 className="w-3 h-3" aria-hidden="true" />
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Matrix Per Guru */}
+          {managerView === 'matrix_guru' && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="manager-guru-select"
+                  className="text-xs font-bold"
+                  style={{ color: 'var(--ink-muted)' }}
+                >
+                  Pilih Guru:
+                </label>
+                <select
+                  id="manager-guru-select"
+                  value={activeGuruNama}
+                  onChange={(e) => setSelectedGuru(e.target.value)}
+                  className="glass-input px-4 py-2 rounded-full text-xs font-bold"
+                >
+                  {data.guru.map((g) => (
+                    <option key={g.id} value={g.nama}>
+                      {g.nama} — {g.mapel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="overflow-x-auto rounded-2xl border" style={{ borderColor: 'var(--row-divider)' }}>
+                <table className="w-full border-collapse min-w-[820px]">
+                  <thead>
+                    <tr className="text-[11px] uppercase tracking-wider" style={{ background: 'var(--table-head-bg)', color: 'var(--ink-muted)' }}>
+                      <th
+                        className="py-3 px-3.5 text-left font-bold sticky left-0 z-10 w-[138px] border-r"
+                        style={{ background: 'var(--table-head-bg)', borderColor: 'var(--row-divider)' }}
+                      >
+                        Jam Pelajaran
+                      </th>
+                      {HARI_LIST.map((hari) => (
+                        <th key={hari} className="py-3 px-2.5 text-center font-bold min-w-[116px]">
+                          {hari}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {gridSlotsAll.map((slot, slotIdx) => (
+                      <tr key={slot.key} className="border-t" style={{ borderColor: 'var(--row-divider)' }}>
+                        <td
+                          className="py-3 px-3.5 sticky left-0 z-10 align-middle border-r"
+                          style={{ background: 'var(--surface-strong)', borderColor: 'var(--row-divider)' }}
+                        >
+                          <div className="text-xs font-extrabold" style={{ color: 'var(--ink)' }}>
+                            {slot.label}
+                          </div>
+                          <div className="text-[11px] font-mono tabular-nums mt-0.5" style={{ color: 'var(--ink-muted)' }}>
+                            {slot.jam}
+                          </div>
+                        </td>
+                        {HARI_LIST.map((hari) => {
+                          const cellItems = data.jadwal.filter(
+                            (j) =>
+                              j.guru_nama === activeGuruNama &&
+                              j.hari === hari &&
+                              matchJadwalToSlotIndex(j.jam, slotModeAll) === slotIdx
+                          );
+
+                          if (cellItems.length === 0) {
+                            return (
+                              <td key={hari} className="p-2 align-top">
+                                <div className="schedule-empty-cell h-[78px] rounded-2xl flex items-center justify-center text-[11px] font-semibold">
+                                  Kosong
+                                </div>
+                              </td>
+                            );
+                          }
+
+                          return (
+                            <td key={hari} className="p-2 align-top space-y-1.5">
+                              {cellItems.map((j) => {
+                                const rumpun = RUMPUN_META[getMapelRumpun(j.mapel)];
+                                return (
+                                  <div
+                                    key={j.id}
+                                    className={`${rumpun.cardClass} min-h-[78px] p-2.5 rounded-2xl flex flex-col justify-between gap-1`}
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="text-xs font-extrabold leading-tight truncate">
+                                        {kelasNameById.get(j.kelas_id) ?? '-'}
+                                      </div>
+                                      <div className="schedule-card-sub text-[10.5px] font-semibold truncate mt-0.5">
+                                        {j.mapel}
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-1 pt-0.5">
+                                      <span className="schedule-card-sub text-[10px] font-mono truncate">
+                                        {j.ruang || '-'}
+                                      </span>
+                                      {editable && (
+                                        <button
+                                          type="button"
+                                          onClick={() => openEdit(j)}
+                                          aria-label="Edit slot jadwal"
+                                          className="p-1 rounded-lg bg-white/55 hover:bg-white/85 text-slate-800 cursor-pointer"
+                                        >
+                                          <Edit3 className="w-3 h-3" aria-hidden="true" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Daftar Kartu */}
+          {managerView === 'kartu' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {(['Semua', ...HARI_LIST] as const).map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      onClick={() => setFilterHari(h)}
+                      className={`px-3.5 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                        filterHari === h ? 'btn-brand' : 'glass-pill hover:brightness-95'
+                      }`}
+                    >
+                      {h}
+                    </button>
+                  ))}
+                </div>
+                <select
+                  value={selectedKelasId}
+                  onChange={(e) => setSelectedKelasId(e.target.value)}
+                  className="glass-input px-4 py-2 rounded-full text-xs font-bold"
+                >
+                  <option value="">Semua Kelas</option>
+                  {data.kelas.map((k) => (
+                    <option key={k.id} value={k.id}>
+                      {k.nama_kelas}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {filteredCards.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredCards.map((j) => {
+                    const kelas = getKelasById(j.kelas_id);
+                    const rumpun = RUMPUN_META[getMapelRumpun(j.mapel)];
+                    return (
+                      <div
+                        key={j.id}
+                        className={`${rumpun.cardClass} p-4 rounded-[22px] space-y-2`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/60 text-slate-900">
+                            {j.hari}
+                          </span>
+                          <span className="schedule-card-sub text-xs font-bold tabular-nums">
+                            {formatJamDisplay(j.jam)}
+                          </span>
+                        </div>
+                        <h4 className="text-[15px] font-extrabold">{j.mapel}</h4>
+                        <div className="schedule-card-sub text-xs font-semibold">
+                          Guru: {j.guru_nama}
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] pt-2 border-t border-current/15">
+                          <span className="font-bold">
+                            {kelas ? kelas.nama_kelas : '-'} • {j.ruang || '-'}
+                          </span>
+                          {editable && (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEdit(j)}
+                                className="p-1.5 rounded-lg bg-white/60 hover:bg-white/90 text-slate-800 cursor-pointer"
+                                aria-label="Edit jadwal"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleting(j)}
+                                className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-700 cursor-pointer"
+                                aria-label="Hapus jadwal"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <EmptyState title="Tidak ada jadwal pada filter ini" />
+              )}
+            </div>
+          )}
+
+          {renderLegend()}
+        </div>
+      )}
+
+      {/* Modal Auto-Scheduler */}
+      <AutoSchedulerModal open={autoOpen} onClose={() => setAutoOpen(false)} />
+
+      {/* Modal Tambah / Edit Manual */}
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editing ? 'Edit Jadwal Pelajaran' : 'Tambah Jadwal Pelajaran'}
+        title={editing ? 'Edit / Geser Slot Jadwal' : 'Tambah Slot Jadwal Manual'}
       >
         <form onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
           {conflicts.length > 0 && (
             <div className="p-3.5 rounded-2xl bg-rose-500/12 border border-rose-500/35 text-xs text-rose-600 space-y-1">
               <div className="font-extrabold flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 Terdeteksi Bentrok Jadwal!
               </div>
               <ul className="list-disc pl-5 space-y-0.5">
@@ -290,8 +922,11 @@ export function JadwalPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-[#6E6D86] mb-1">Hari</label>
+              <label htmlFor="jadwal-hari" className="block text-xs font-bold text-[#6E6D86] mb-1">
+                Hari
+              </label>
               <select
+                id="jadwal-hari"
                 value={form.hari}
                 onChange={(e) => setForm({ ...form, hari: e.target.value as Hari })}
                 className="glass-input w-full px-4 py-2.5 rounded-2xl text-sm"
@@ -304,20 +939,34 @@ export function JadwalPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#6E6D86] mb-1">Jam *</label>
+              <label htmlFor="jadwal-jam" className="block text-xs font-bold text-[#6E6D86] mb-1">
+                Jam *
+              </label>
               <input
+                id="jadwal-jam"
                 required
-                placeholder="07.00 - 08.30"
+                list="canonical-jam-options"
+                placeholder="07.15–08.45…"
                 value={form.jam}
                 onChange={(e) => setForm({ ...form, jam: e.target.value })}
                 className="glass-input w-full px-4 py-2.5 rounded-2xl text-sm tabular-nums"
               />
+              <datalist id="canonical-jam-options">
+                {CANONICAL_SLOTS_2JP.map((s) => (
+                  <option key={s.key} value={s.jam}>
+                    {s.label}
+                  </option>
+                ))}
+              </datalist>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-[#6E6D86] mb-1">Kelas *</label>
+              <label htmlFor="jadwal-kelas" className="block text-xs font-bold text-[#6E6D86] mb-1">
+                Kelas *
+              </label>
               <select
+                id="jadwal-kelas"
                 required
                 value={form.kelas_id}
                 onChange={(e) => setForm({ ...form, kelas_id: e.target.value })}
@@ -331,9 +980,12 @@ export function JadwalPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#6E6D86] mb-1">Ruang</label>
+              <label htmlFor="jadwal-ruang" className="block text-xs font-bold text-[#6E6D86] mb-1">
+                Ruang
+              </label>
               <input
-                placeholder="R. 101"
+                id="jadwal-ruang"
+                placeholder="R. 101…"
                 value={form.ruang}
                 onChange={(e) => setForm({ ...form, ruang: e.target.value })}
                 className="glass-input w-full px-4 py-2.5 rounded-2xl text-sm"
@@ -341,8 +993,11 @@ export function JadwalPage() {
             </div>
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#6E6D86] mb-1">Mata Pelajaran *</label>
+            <label htmlFor="jadwal-mapel" className="block text-xs font-bold text-[#6E6D86] mb-1">
+              Mata Pelajaran *
+            </label>
             <input
+              id="jadwal-mapel"
               required
               list="mapel-options"
               value={form.mapel}
@@ -356,8 +1011,11 @@ export function JadwalPage() {
             </datalist>
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#6E6D86] mb-1">Guru Pengampu *</label>
+            <label htmlFor="jadwal-guru" className="block text-xs font-bold text-[#6E6D86] mb-1">
+              Guru Pengampu *
+            </label>
             <input
+              id="jadwal-guru"
               required
               list="guru-options"
               value={form.guru_nama}
@@ -383,7 +1041,7 @@ export function JadwalPage() {
               disabled={saving || conflicts.length > 0}
               className="btn-brand px-5 py-2.5 rounded-full text-xs font-bold disabled:opacity-50 cursor-pointer"
             >
-              {saving ? 'Menyimpan...' : editing ? 'Simpan Perubahan' : 'Simpan'}
+              {saving ? 'Menyimpan…' : editing ? 'Simpan Perubahan' : 'Simpan'}
             </button>
           </div>
         </form>
