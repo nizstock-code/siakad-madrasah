@@ -23,6 +23,7 @@ import { useData } from '../context/DataContext';
 import { useTheme } from '../context/ThemeContext';
 import { ROLE_META } from '../lib/constants';
 import { formatTanggalIndo, getHariFromISO } from '../lib/format';
+import { getJadwalForTeacher } from '../lib/scheduleUtils';
 import type { MenuKey } from '../types/database';
 import { KpiCard } from '../components/ui/KpiCard';
 import { RaporModal } from '../components/ui/RaporModal';
@@ -43,7 +44,6 @@ export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPa
     todayISO,
     waliKelasId,
     getKelasById,
-    getGuruById,
     getSiswaAvgNilai,
     getAbsensiStats,
   } = useData();
@@ -130,20 +130,10 @@ export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPa
     return list.length > 0 ? list : data.jadwal;
   }, [data.jadwal, todayHari]);
 
-  const myJadwalToday = useMemo(() => {
-    return jadwalTodayAll.filter((j) => {
-      if (profile?.mapel_ampu && j.mapel.toLowerCase() === profile.mapel_ampu.toLowerCase()) {
-        return true;
-      }
-      if (
-        profile?.guru_id &&
-        getGuruById(profile.guru_id)?.nama.toLowerCase().trim() === j.guru_nama.toLowerCase().trim()
-      ) {
-        return true;
-      }
-      return !profile?.mapel_ampu && !profile?.guru_id;
-    });
-  }, [jadwalTodayAll, profile, getGuruById]);
+  const myJadwalToday = useMemo(
+    () => getJadwalForTeacher(jadwalTodayAll, profile, data.guru),
+    [jadwalTodayAll, profile, data.guru]
+  );
 
   const jurnalTodayByJadwal = useMemo(() => {
     const map = new Map<number, (typeof data.jurnal_mengajar)[number]>();

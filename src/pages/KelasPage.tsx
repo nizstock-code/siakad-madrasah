@@ -23,14 +23,14 @@ export function KelasPage() {
   const [form, setForm] = useState({
     nama_kelas: '',
     tingkat: 'X' as Tingkat,
-    jurusan: 'IPA' as Jurusan,
+    jurusan: 'Umum' as Jurusan,
     wali_kelas: '',
     kapasitas: 32,
   });
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ nama_kelas: '', tingkat: 'X', jurusan: 'IPA', wali_kelas: '', kapasitas: 32 });
+    setForm({ nama_kelas: '', tingkat: 'X', jurusan: 'Umum', wali_kelas: '', kapasitas: 32 });
     setModalOpen(true);
   };
 
@@ -87,6 +87,8 @@ export function KelasPage() {
 
   const jurusanPill = (j: Jurusan) => {
     switch (j) {
+      case 'Umum':
+        return 'bg-[#E7F1FF] text-[#2563EB]';
       case 'IPA':
         return 'bg-[#EFEAFF] text-[#6D58C8]';
       case 'IPS':
@@ -212,6 +214,7 @@ export function KelasPage() {
                 onChange={(e) => setForm({ ...form, jurusan: e.target.value as Jurusan })}
                 className="w-full px-3 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm outline-none"
               >
+                <option value="Umum">Umum</option>
                 <option value="IPA">IPA</option>
                 <option value="IPS">IPS</option>
                 <option value="Keagamaan">Keagamaan</option>

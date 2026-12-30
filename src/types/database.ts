@@ -38,7 +38,7 @@ export type EditableModule =
 
 export type Semester = 'Ganjil' | 'Genap';
 export type Tingkat = 'X' | 'XI' | 'XII';
-export type Jurusan = 'IPA' | 'IPS' | 'Keagamaan';
+export type Jurusan = 'Umum' | 'IPA' | 'IPS' | 'Keagamaan';
 export type JenisKelamin = 'L' | 'P';
 export type StatusSiswa = 'Aktif' | 'Lulus' | 'Pindah' | 'Nonaktif';
 export type StatusGuru = 'Aktif' | 'Cuti' | 'Pensiun' | 'Nonaktif';

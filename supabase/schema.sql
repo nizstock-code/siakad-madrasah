@@ -1475,4 +1475,15 @@ create policy "jadwal_select_scoped"
     )
   );
 
+-- =============================================================================
+-- MIGRASI 006: IZINKAN jurusan 'Umum' PADA public.kelas (9 ROMBEL X.1–XII.3)
+-- =============================================================================
+alter table public.kelas
+  drop constraint if exists kelas_jurusan_check;
+
+alter table public.kelas
+  add constraint kelas_jurusan_check
+  check (jurusan in ('Umum', 'IPA', 'IPS', 'Keagamaan'));
+
+
 

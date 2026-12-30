@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   CalendarDays,
@@ -25,7 +25,12 @@ import {
   getGridSlotsForSchedules,
   getJadwalForTeacher,
   getMapelRumpun,
+  isSabtuEkstrakurikuler,
+  isSlotActiveOnDay,
+  ISTIRAHAT_AFTER_SLOT_2JP,
   matchJadwalToSlotIndex,
+  PEMBIASAAN_BY_DAY,
+  PEMBIASAAN_JAM,
   RUMPUN_LIST,
   RUMPUN_META,
 } from '../lib/scheduleUtils';
@@ -70,7 +75,7 @@ export function JadwalPage({ onSelectJadwalForJurnal }: JadwalPageProps) {
 
   const [form, setForm] = useState({
     hari: 'Senin' as Hari,
-    jam: '07.15–08.45',
+    jam: '07.45–08.50',
     kelas_id: '',
     mapel: '',
     guru_nama: '',
@@ -159,7 +164,7 @@ export function JadwalPage({ onSelectJadwalForJurnal }: JadwalPageProps) {
       : data.guru[0];
     setForm({
       hari: preset?.hari ?? 'Senin',
-      jam: preset?.jam ?? '07.15–08.45',
+      jam: preset?.jam ?? '07.45–08.50',
       kelas_id: preset?.kelas_id
         ? String(preset.kelas_id)
         : data.kelas[0]
@@ -387,92 +392,167 @@ export function JadwalPage({ onSelectJadwalForJurnal }: JadwalPageProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {gridSlotsMy.map((slot, slotIdx) => (
-                    <tr
-                      key={slot.key}
-                      className="border-t"
-                      style={{ borderColor: 'var(--row-divider)' }}
+                  {/* Baris Pembiasaan Pagi */}
+                  <tr className="border-t" style={{ borderColor: 'var(--row-divider)' }}>
+                    <td
+                      className="py-2 px-3.5 sticky left-0 z-10 align-middle border-r"
+                      style={{
+                        background: 'rgba(16, 185, 129, 0.12)',
+                        borderColor: 'var(--row-divider)',
+                      }}
                     >
+                      <div className="text-[11px] font-extrabold text-emerald-700">Pembiasaan</div>
+                      <div className="text-[10px] font-mono tabular-nums text-emerald-700/80">
+                        {PEMBIASAAN_JAM}
+                      </div>
+                    </td>
+                    {HARI_LIST.map((hari) => (
                       <td
-                        className="py-3 px-3.5 sticky left-0 z-10 align-middle border-r"
-                        style={{
-                          background: 'var(--surface-strong)',
-                          borderColor: 'var(--row-divider)',
-                        }}
+                        key={`pemb-${hari}`}
+                        className="px-2 py-2 text-center text-[10.5px] font-bold text-emerald-700"
+                        style={{ background: 'rgba(16, 185, 129, 0.08)' }}
                       >
-                        <div className="text-xs font-extrabold" style={{ color: 'var(--ink)' }}>
-                          {slot.label}
-                        </div>
-                        <div
-                          className="text-[11px] font-mono tabular-nums mt-0.5"
-                          style={{ color: 'var(--ink-muted)' }}
-                        >
-                          {slot.jam}
-                        </div>
+                        {PEMBIASAAN_BY_DAY[hari]}
                       </td>
+                    ))}
+                  </tr>
 
-                      {HARI_LIST.map((hari) => {
-                        const cellItems = myJadwal.filter(
-                          (j) =>
-                            j.hari === hari &&
-                            matchJadwalToSlotIndex(j.jam, slotModeMy) === slotIdx
-                        );
-
-                        if (cellItems.length === 0) {
-                          return (
-                            <td key={hari} className="p-2 align-top">
-                              <div className="schedule-empty-cell h-[84px] rounded-2xl flex items-center justify-center text-[11px] font-semibold">
-                                Kosong
-                              </div>
-                            </td>
-                          );
-                        }
-
-                        return (
-                          <td key={hari} className="p-2 align-top space-y-1.5">
-                            {cellItems.map((j) => {
-                              const rumpun = RUMPUN_META[getMapelRumpun(j.mapel)];
-                              const kelasNama = getKelasById(j.kelas_id)?.nama_kelas ?? '-';
-                              const isDone = jurnalTodayByJadwal.has(j.id);
-                              return (
-                                <button
-                                  key={j.id}
-                                  type="button"
-                                  onClick={() => onSelectJadwalForJurnal?.(j.id)}
-                                  className={`${rumpun.cardClass} w-full min-h-[84px] p-2.5 rounded-2xl text-left flex flex-col justify-between gap-1.5 hover:brightness-95 active:scale-[0.985] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]`}
-                                >
-                                  <div className="min-w-0">
-                                    <div className="text-xs font-extrabold leading-tight truncate">
-                                      {kelasNama}
-                                    </div>
-                                    <div className="schedule-card-sub text-[10.5px] font-semibold truncate mt-0.5">
-                                      {j.mapel}
-                                    </div>
-                                  </div>
-                                  <div className="flex items-center justify-between gap-1">
-                                    <span
-                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-extrabold ${
-                                        isDone
-                                          ? 'bg-emerald-600 text-white'
-                                          : 'bg-black/10 text-current'
-                                      }`}
-                                    >
-                                      {isDone ? (
-                                        <CheckCircle2 className="w-2.5 h-2.5" aria-hidden="true" />
-                                      ) : (
-                                        <Clock className="w-2.5 h-2.5" aria-hidden="true" />
-                                      )}
-                                      {isDone ? 'Terisi' : 'Belum diisi'}
-                                    </span>
-                                  </div>
-                                </button>
-                              );
-                            })}
+                  {gridSlotsMy.map((slot, slotIdx) => {
+                    const breakAfter = slotModeMy === '2jp' ? ISTIRAHAT_AFTER_SLOT_2JP[slotIdx] : undefined;
+                    return (
+                      <Fragment key={slot.key}>
+                        <tr className="border-t" style={{ borderColor: 'var(--row-divider)' }}>
+                          <td
+                            className="py-3 px-3.5 sticky left-0 z-10 align-middle border-r"
+                            style={{
+                              background: 'var(--surface-strong)',
+                              borderColor: 'var(--row-divider)',
+                            }}
+                          >
+                            <div className="text-xs font-extrabold" style={{ color: 'var(--ink)' }}>
+                              {slot.label}
+                            </div>
+                            <div
+                              className="text-[11px] font-mono tabular-nums mt-0.5"
+                              style={{ color: 'var(--ink-muted)' }}
+                            >
+                              {slot.jam}
+                            </div>
                           </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
+
+                          {HARI_LIST.map((hari) => {
+                            const cellItems = myJadwal.filter(
+                              (j) =>
+                                j.hari === hari &&
+                                matchJadwalToSlotIndex(j.jam, slotModeMy) === slotIdx
+                            );
+
+                            if (cellItems.length === 0) {
+                              if (isSabtuEkstrakurikuler(hari, slotIdx, slotModeMy)) {
+                                return (
+                                  <td key={hari} className="p-2 align-top">
+                                    <div
+                                      className="h-[84px] rounded-2xl border border-amber-500/30 flex items-center justify-center text-[11px] font-bold text-amber-700 text-center px-2"
+                                      style={{ background: 'rgba(245, 158, 11, 0.1)' }}
+                                    >
+                                      Ekstrakurikuler
+                                    </div>
+                                  </td>
+                                );
+                              }
+                              if (!isSlotActiveOnDay(hari, slotIdx, slotModeMy)) {
+                                return (
+                                  <td key={hari} className="p-2 align-top">
+                                    <div
+                                      className="h-[84px] rounded-2xl flex items-center justify-center text-[10.5px] font-semibold"
+                                      style={{
+                                        background: 'var(--surface-subtle)',
+                                        color: 'var(--ink-soft)',
+                                      }}
+                                    >
+                                      Selesai KBM
+                                    </div>
+                                  </td>
+                                );
+                              }
+                              return (
+                                <td key={hari} className="p-2 align-top">
+                                  <div className="schedule-empty-cell h-[84px] rounded-2xl flex items-center justify-center text-[11px] font-semibold">
+                                    Kosong
+                                  </div>
+                                </td>
+                              );
+                            }
+
+                            return (
+                              <td key={hari} className="p-2 align-top space-y-1.5">
+                                {cellItems.map((j) => {
+                                  const rumpun = RUMPUN_META[getMapelRumpun(j.mapel)];
+                                  const kelasNama = getKelasById(j.kelas_id)?.nama_kelas ?? '-';
+                                  const isDone = jurnalTodayByJadwal.has(j.id);
+                                  const normalizedJam = formatJamDisplay(j.jam);
+                                  const isSpecialJam = normalizedJam !== slot.jam;
+                                  return (
+                                    <button
+                                      key={j.id}
+                                      type="button"
+                                      onClick={() => onSelectJadwalForJurnal?.(j.id)}
+                                      className={`${rumpun.cardClass} w-full min-h-[84px] p-2.5 rounded-2xl text-left flex flex-col justify-between gap-1.5 hover:brightness-95 active:scale-[0.985] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]`}
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="text-xs font-extrabold leading-tight truncate">
+                                          {kelasNama}
+                                        </div>
+                                        <div className="schedule-card-sub text-[10.5px] font-semibold truncate mt-0.5">
+                                          {j.mapel}
+                                        </div>
+                                        {isSpecialJam && (
+                                          <div className="text-[9.5px] font-mono font-bold mt-0.5 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 inline-block tabular-nums">
+                                            {normalizedJam}
+                                          </div>
+                                        )}
+                                      </div>
+                                      <div className="flex items-center justify-between gap-1">
+                                        <span
+                                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-extrabold ${
+                                            isDone
+                                              ? 'bg-emerald-600 text-white'
+                                              : 'bg-black/10 text-current'
+                                          }`}
+                                        >
+                                          {isDone ? (
+                                            <CheckCircle2 className="w-2.5 h-2.5" aria-hidden="true" />
+                                          ) : (
+                                            <Clock className="w-2.5 h-2.5" aria-hidden="true" />
+                                          )}
+                                          {isDone ? 'Terisi' : 'Belum diisi'}
+                                        </span>
+                                      </div>
+                                    </button>
+                                  );
+                                })}
+                              </td>
+                            );
+                          })}
+                        </tr>
+
+                        {breakAfter && (
+                          <tr className="border-t" style={{ borderColor: 'var(--row-divider)' }}>
+                            <td
+                              colSpan={7}
+                              className="py-1.5 px-3.5 text-center text-[11px] font-bold tracking-wide"
+                              style={{
+                                background: 'rgba(245, 158, 11, 0.1)',
+                                color: '#b45309',
+                              }}
+                            >
+                              {breakAfter.label} • {breakAfter.jam}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -579,104 +659,171 @@ export function JadwalPage({ onSelectJadwalForJurnal }: JadwalPageProps) {
                     </tr>
                   </thead>
                   <tbody>
-                    {gridSlotsAll.map((slot, slotIdx) => (
-                      <tr key={slot.key} className="border-t" style={{ borderColor: 'var(--row-divider)' }}>
+                    <tr className="border-t" style={{ borderColor: 'var(--row-divider)' }}>
+                      <td
+                        className="py-2 px-3.5 sticky left-0 z-10 align-middle border-r"
+                        style={{ background: 'rgba(16, 185, 129, 0.12)', borderColor: 'var(--row-divider)' }}
+                      >
+                        <div className="text-[11px] font-extrabold text-emerald-700">Pembiasaan</div>
+                        <div className="text-[10px] font-mono tabular-nums text-emerald-700/80">
+                          {PEMBIASAAN_JAM}
+                        </div>
+                      </td>
+                      {HARI_LIST.map((hari) => (
                         <td
-                          className="py-3 px-3.5 sticky left-0 z-10 align-middle border-r"
-                          style={{ background: 'var(--surface-strong)', borderColor: 'var(--row-divider)' }}
+                          key={`mpemb-${hari}`}
+                          className="px-2 py-2 text-center text-[10.5px] font-bold text-emerald-700"
+                          style={{ background: 'rgba(16, 185, 129, 0.08)' }}
                         >
-                          <div className="text-xs font-extrabold" style={{ color: 'var(--ink)' }}>
-                            {slot.label}
-                          </div>
-                          <div className="text-[11px] font-mono tabular-nums mt-0.5" style={{ color: 'var(--ink-muted)' }}>
-                            {slot.jam}
-                          </div>
+                          {PEMBIASAAN_BY_DAY[hari]}
                         </td>
-                        {HARI_LIST.map((hari) => {
-                          const cellItems = data.jadwal.filter(
-                            (j) =>
-                              j.kelas_id === activeKelasId &&
-                              j.hari === hari &&
-                              matchJadwalToSlotIndex(j.jam, slotModeAll) === slotIdx
-                          );
-
-                          if (cellItems.length === 0) {
-                            return (
-                              <td key={hari} className="p-2 align-top">
-                                {editable ? (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openCreate({
-                                        hari,
-                                        jam: slot.jam,
-                                        kelas_id: activeKelasId ?? undefined,
-                                      })
-                                    }
-                                    className="schedule-empty-cell w-full h-[78px] rounded-2xl flex items-center justify-center text-[11px] font-semibold hover:brightness-95 transition cursor-pointer"
-                                    title={`Tambah jadwal ${hari} ${slot.jam}`}
-                                  >
-                                    + Kosong
-                                  </button>
-                                ) : (
-                                  <div className="schedule-empty-cell h-[78px] rounded-2xl flex items-center justify-center text-[11px] font-semibold">
-                                    Kosong
-                                  </div>
-                                )}
-                              </td>
-                            );
-                          }
-
-                          return (
-                            <td key={hari} className="p-2 align-top space-y-1.5">
-                              {cellItems.map((j) => {
-                                const rumpun = RUMPUN_META[getMapelRumpun(j.mapel)];
-                                return (
-                                  <div
-                                    key={j.id}
-                                    className={`${rumpun.cardClass} min-h-[78px] p-2.5 rounded-2xl flex flex-col justify-between gap-1`}
-                                  >
-                                    <div className="min-w-0">
-                                      <div className="text-xs font-extrabold leading-tight truncate">
-                                        {j.mapel}
-                                      </div>
-                                      <div className="schedule-card-sub text-[10.5px] font-semibold truncate mt-0.5">
-                                        {j.guru_nama}
-                                      </div>
-                                    </div>
-                                    <div className="flex items-center justify-between gap-1 pt-0.5">
-                                      <span className="schedule-card-sub text-[10px] font-mono truncate">
-                                        {j.ruang || '-'}
-                                      </span>
-                                      {editable && (
-                                        <div className="flex items-center gap-1">
-                                          <button
-                                            type="button"
-                                            onClick={() => openEdit(j)}
-                                            aria-label="Edit slot jadwal"
-                                            className="p-1 rounded-lg bg-white/55 hover:bg-white/85 text-slate-800 cursor-pointer"
-                                          >
-                                            <Edit3 className="w-3 h-3" aria-hidden="true" />
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => setDeleting(j)}
-                                            aria-label="Hapus slot jadwal"
-                                            className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-700 cursor-pointer"
-                                          >
-                                            <Trash2 className="w-3 h-3" aria-hidden="true" />
-                                          </button>
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })}
+                      ))}
+                    </tr>
+                    {gridSlotsAll.map((slot, slotIdx) => {
+                      const breakAfter = slotModeAll === '2jp' ? ISTIRAHAT_AFTER_SLOT_2JP[slotIdx] : undefined;
+                      return (
+                        <Fragment key={slot.key}>
+                          <tr className="border-t" style={{ borderColor: 'var(--row-divider)' }}>
+                            <td
+                              className="py-3 px-3.5 sticky left-0 z-10 align-middle border-r"
+                              style={{ background: 'var(--surface-strong)', borderColor: 'var(--row-divider)' }}
+                            >
+                              <div className="text-xs font-extrabold" style={{ color: 'var(--ink)' }}>
+                                {slot.label}
+                              </div>
+                              <div className="text-[11px] font-mono tabular-nums mt-0.5" style={{ color: 'var(--ink-muted)' }}>
+                                {slot.jam}
+                              </div>
                             </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
+                            {HARI_LIST.map((hari) => {
+                              const cellItems = data.jadwal.filter(
+                                (j) =>
+                                  j.kelas_id === activeKelasId &&
+                                  j.hari === hari &&
+                                  matchJadwalToSlotIndex(j.jam, slotModeAll) === slotIdx
+                              );
+
+                              if (cellItems.length === 0) {
+                                if (isSabtuEkstrakurikuler(hari, slotIdx, slotModeAll)) {
+                                  return (
+                                    <td key={hari} className="p-2 align-top">
+                                      <div
+                                        className="h-[78px] rounded-2xl border border-amber-500/30 flex items-center justify-center text-[11px] font-bold text-amber-700 text-center px-2"
+                                        style={{ background: 'rgba(245, 158, 11, 0.1)' }}
+                                      >
+                                        Ekstrakurikuler
+                                      </div>
+                                    </td>
+                                  );
+                                }
+                                if (!isSlotActiveOnDay(hari, slotIdx, slotModeAll)) {
+                                  return (
+                                    <td key={hari} className="p-2 align-top">
+                                      <div
+                                        className="h-[78px] rounded-2xl flex items-center justify-center text-[10.5px] font-semibold"
+                                        style={{ background: 'var(--surface-subtle)', color: 'var(--ink-soft)' }}
+                                      >
+                                        Selesai KBM
+                                      </div>
+                                    </td>
+                                  );
+                                }
+                                return (
+                                  <td key={hari} className="p-2 align-top">
+                                    {editable ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          openCreate({
+                                            hari,
+                                            jam: slot.jam,
+                                            kelas_id: activeKelasId ?? undefined,
+                                          })
+                                        }
+                                        className="schedule-empty-cell w-full h-[78px] rounded-2xl flex items-center justify-center text-[11px] font-semibold hover:brightness-95 transition cursor-pointer"
+                                        title={`Tambah jadwal ${hari} ${slot.jam}`}
+                                      >
+                                        + Kosong
+                                      </button>
+                                    ) : (
+                                      <div className="schedule-empty-cell h-[78px] rounded-2xl flex items-center justify-center text-[11px] font-semibold">
+                                        Kosong
+                                      </div>
+                                    )}
+                                  </td>
+                                );
+                              }
+
+                              return (
+                                <td key={hari} className="p-2 align-top space-y-1.5">
+                                  {cellItems.map((j) => {
+                                    const rumpun = RUMPUN_META[getMapelRumpun(j.mapel)];
+                                    const normalizedJam = formatJamDisplay(j.jam);
+                                    const isSpecialJam = normalizedJam !== slot.jam;
+                                    return (
+                                      <div
+                                        key={j.id}
+                                        className={`${rumpun.cardClass} min-h-[78px] p-2.5 rounded-2xl flex flex-col justify-between gap-1`}
+                                      >
+                                        <div className="min-w-0">
+                                          <div className="text-xs font-extrabold leading-tight truncate">
+                                            {j.mapel}
+                                          </div>
+                                          <div className="schedule-card-sub text-[10.5px] font-semibold truncate mt-0.5">
+                                            {j.guru_nama}
+                                          </div>
+                                          {isSpecialJam && (
+                                            <div className="text-[9.5px] font-mono font-bold mt-0.5 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 inline-block tabular-nums">
+                                              {normalizedJam}
+                                            </div>
+                                          )}
+                                        </div>
+                                        <div className="flex items-center justify-between gap-1 pt-0.5">
+                                          <span className="schedule-card-sub text-[10px] font-mono truncate">
+                                            {j.ruang || '-'}
+                                          </span>
+                                          {editable && (
+                                            <div className="flex items-center gap-1">
+                                              <button
+                                                type="button"
+                                                onClick={() => openEdit(j)}
+                                                aria-label="Edit slot jadwal"
+                                                className="p-1 rounded-lg bg-white/55 hover:bg-white/85 text-slate-800 cursor-pointer"
+                                              >
+                                                <Edit3 className="w-3 h-3" aria-hidden="true" />
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => setDeleting(j)}
+                                                aria-label="Hapus slot jadwal"
+                                                className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-700 cursor-pointer"
+                                              >
+                                                <Trash2 className="w-3 h-3" aria-hidden="true" />
+                                              </button>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                          {breakAfter && (
+                            <tr className="border-t" style={{ borderColor: 'var(--row-divider)' }}>
+                              <td
+                                colSpan={7}
+                                className="py-1.5 px-3.5 text-center text-[11px] font-bold tracking-wide"
+                                style={{ background: 'rgba(245, 158, 11, 0.1)', color: '#b45309' }}
+                              >
+                                {breakAfter.label} • {breakAfter.jam}
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -700,11 +847,16 @@ export function JadwalPage({ onSelectJadwalForJurnal }: JadwalPageProps) {
                   onChange={(e) => setSelectedGuru(e.target.value)}
                   className="glass-input px-4 py-2 rounded-full text-xs font-bold"
                 >
-                  {data.guru.map((g) => (
-                    <option key={g.id} value={g.nama}>
-                      {g.nama} — {g.mapel}
-                    </option>
-                  ))}
+                  {data.guru.map((g) => {
+                    const jp = data.jadwal
+                      .filter((j) => j.guru_nama.toLowerCase().trim() === g.nama.toLowerCase().trim())
+                      .reduce((acc, j) => acc + estimateJpFromJam(j.jam), 0);
+                    return (
+                      <option key={g.id} value={g.nama}>
+                        {g.nama} — {g.mapel} ({jp} JP)
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
@@ -726,77 +878,144 @@ export function JadwalPage({ onSelectJadwalForJurnal }: JadwalPageProps) {
                     </tr>
                   </thead>
                   <tbody>
-                    {gridSlotsAll.map((slot, slotIdx) => (
-                      <tr key={slot.key} className="border-t" style={{ borderColor: 'var(--row-divider)' }}>
+                    <tr className="border-t" style={{ borderColor: 'var(--row-divider)' }}>
+                      <td
+                        className="py-2 px-3.5 sticky left-0 z-10 align-middle border-r"
+                        style={{ background: 'rgba(16, 185, 129, 0.12)', borderColor: 'var(--row-divider)' }}
+                      >
+                        <div className="text-[11px] font-extrabold text-emerald-700">Pembiasaan</div>
+                        <div className="text-[10px] font-mono tabular-nums text-emerald-700/80">
+                          {PEMBIASAAN_JAM}
+                        </div>
+                      </td>
+                      {HARI_LIST.map((hari) => (
                         <td
-                          className="py-3 px-3.5 sticky left-0 z-10 align-middle border-r"
-                          style={{ background: 'var(--surface-strong)', borderColor: 'var(--row-divider)' }}
+                          key={`gpemb-${hari}`}
+                          className="px-2 py-2 text-center text-[10.5px] font-bold text-emerald-700"
+                          style={{ background: 'rgba(16, 185, 129, 0.08)' }}
                         >
-                          <div className="text-xs font-extrabold" style={{ color: 'var(--ink)' }}>
-                            {slot.label}
-                          </div>
-                          <div className="text-[11px] font-mono tabular-nums mt-0.5" style={{ color: 'var(--ink-muted)' }}>
-                            {slot.jam}
-                          </div>
+                          {PEMBIASAAN_BY_DAY[hari]}
                         </td>
-                        {HARI_LIST.map((hari) => {
-                          const cellItems = data.jadwal.filter(
-                            (j) =>
-                              j.guru_nama === activeGuruNama &&
-                              j.hari === hari &&
-                              matchJadwalToSlotIndex(j.jam, slotModeAll) === slotIdx
-                          );
-
-                          if (cellItems.length === 0) {
-                            return (
-                              <td key={hari} className="p-2 align-top">
-                                <div className="schedule-empty-cell h-[78px] rounded-2xl flex items-center justify-center text-[11px] font-semibold">
-                                  Kosong
-                                </div>
-                              </td>
-                            );
-                          }
-
-                          return (
-                            <td key={hari} className="p-2 align-top space-y-1.5">
-                              {cellItems.map((j) => {
-                                const rumpun = RUMPUN_META[getMapelRumpun(j.mapel)];
-                                return (
-                                  <div
-                                    key={j.id}
-                                    className={`${rumpun.cardClass} min-h-[78px] p-2.5 rounded-2xl flex flex-col justify-between gap-1`}
-                                  >
-                                    <div className="min-w-0">
-                                      <div className="text-xs font-extrabold leading-tight truncate">
-                                        {kelasNameById.get(j.kelas_id) ?? '-'}
-                                      </div>
-                                      <div className="schedule-card-sub text-[10.5px] font-semibold truncate mt-0.5">
-                                        {j.mapel}
-                                      </div>
-                                    </div>
-                                    <div className="flex items-center justify-between gap-1 pt-0.5">
-                                      <span className="schedule-card-sub text-[10px] font-mono truncate">
-                                        {j.ruang || '-'}
-                                      </span>
-                                      {editable && (
-                                        <button
-                                          type="button"
-                                          onClick={() => openEdit(j)}
-                                          aria-label="Edit slot jadwal"
-                                          className="p-1 rounded-lg bg-white/55 hover:bg-white/85 text-slate-800 cursor-pointer"
-                                        >
-                                          <Edit3 className="w-3 h-3" aria-hidden="true" />
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })}
+                      ))}
+                    </tr>
+                    {gridSlotsAll.map((slot, slotIdx) => {
+                      const breakAfter = slotModeAll === '2jp' ? ISTIRAHAT_AFTER_SLOT_2JP[slotIdx] : undefined;
+                      return (
+                        <Fragment key={slot.key}>
+                          <tr className="border-t" style={{ borderColor: 'var(--row-divider)' }}>
+                            <td
+                              className="py-3 px-3.5 sticky left-0 z-10 align-middle border-r"
+                              style={{ background: 'var(--surface-strong)', borderColor: 'var(--row-divider)' }}
+                            >
+                              <div className="text-xs font-extrabold" style={{ color: 'var(--ink)' }}>
+                                {slot.label}
+                              </div>
+                              <div className="text-[11px] font-mono tabular-nums mt-0.5" style={{ color: 'var(--ink-muted)' }}>
+                                {slot.jam}
+                              </div>
                             </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
+                            {HARI_LIST.map((hari) => {
+                              const cellItems = data.jadwal.filter(
+                                (j) =>
+                                  j.guru_nama === activeGuruNama &&
+                                  j.hari === hari &&
+                                  matchJadwalToSlotIndex(j.jam, slotModeAll) === slotIdx
+                              );
+
+                              if (cellItems.length === 0) {
+                                if (isSabtuEkstrakurikuler(hari, slotIdx, slotModeAll)) {
+                                  return (
+                                    <td key={hari} className="p-2 align-top">
+                                      <div
+                                        className="h-[78px] rounded-2xl border border-amber-500/30 flex items-center justify-center text-[11px] font-bold text-amber-700 text-center px-2"
+                                        style={{ background: 'rgba(245, 158, 11, 0.1)' }}
+                                      >
+                                        Ekstrakurikuler
+                                      </div>
+                                    </td>
+                                  );
+                                }
+                                if (!isSlotActiveOnDay(hari, slotIdx, slotModeAll)) {
+                                  return (
+                                    <td key={hari} className="p-2 align-top">
+                                      <div
+                                        className="h-[78px] rounded-2xl flex items-center justify-center text-[10.5px] font-semibold"
+                                        style={{ background: 'var(--surface-subtle)', color: 'var(--ink-soft)' }}
+                                      >
+                                        Selesai KBM
+                                      </div>
+                                    </td>
+                                  );
+                                }
+                                return (
+                                  <td key={hari} className="p-2 align-top">
+                                    <div className="schedule-empty-cell h-[78px] rounded-2xl flex items-center justify-center text-[11px] font-semibold">
+                                      Kosong
+                                    </div>
+                                  </td>
+                                );
+                              }
+
+                              return (
+                                <td key={hari} className="p-2 align-top space-y-1.5">
+                                  {cellItems.map((j) => {
+                                    const rumpun = RUMPUN_META[getMapelRumpun(j.mapel)];
+                                    const normalizedJam = formatJamDisplay(j.jam);
+                                    const isSpecialJam = normalizedJam !== slot.jam;
+                                    return (
+                                      <div
+                                        key={j.id}
+                                        className={`${rumpun.cardClass} min-h-[78px] p-2.5 rounded-2xl flex flex-col justify-between gap-1`}
+                                      >
+                                        <div className="min-w-0">
+                                          <div className="text-xs font-extrabold leading-tight truncate">
+                                            {kelasNameById.get(j.kelas_id) ?? '-'}
+                                          </div>
+                                          <div className="schedule-card-sub text-[10.5px] font-semibold truncate mt-0.5">
+                                            {j.mapel}
+                                          </div>
+                                          {isSpecialJam && (
+                                            <div className="text-[9.5px] font-mono font-bold mt-0.5 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 inline-block tabular-nums">
+                                              {normalizedJam}
+                                            </div>
+                                          )}
+                                        </div>
+                                        <div className="flex items-center justify-between gap-1 pt-0.5">
+                                          <span className="schedule-card-sub text-[10px] font-mono truncate">
+                                            {j.ruang || '-'}
+                                          </span>
+                                          {editable && (
+                                            <button
+                                              type="button"
+                                              onClick={() => openEdit(j)}
+                                              aria-label="Edit slot jadwal"
+                                              className="p-1 rounded-lg bg-white/55 hover:bg-white/85 text-slate-800 cursor-pointer"
+                                            >
+                                              <Edit3 className="w-3 h-3" aria-hidden="true" />
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                          {breakAfter && (
+                            <tr className="border-t" style={{ borderColor: 'var(--row-divider)' }}>
+                              <td
+                                colSpan={7}
+                                className="py-1.5 px-3.5 text-center text-[11px] font-bold tracking-wide"
+                                style={{ background: 'rgba(245, 158, 11, 0.1)', color: '#b45309' }}
+                              >
+                                {breakAfter.label} • {breakAfter.jam}
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -946,7 +1165,7 @@ export function JadwalPage({ onSelectJadwalForJurnal }: JadwalPageProps) {
                 id="jadwal-jam"
                 required
                 list="canonical-jam-options"
-                placeholder="07.15–08.45…"
+                placeholder="07.45–08.50…"
                 value={form.jam}
                 onChange={(e) => setForm({ ...form, jam: e.target.value })}
                 className="glass-input w-full px-4 py-2.5 rounded-2xl text-sm tabular-nums"

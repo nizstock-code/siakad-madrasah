@@ -3,6 +3,7 @@ import { Plus, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
+import { estimateJpFromJam } from '../lib/scheduleUtils';
 import { guruSchema } from '../lib/validation';
 import type { Guru, StatusGuru } from '../types/database';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
@@ -40,6 +41,15 @@ export function GuruPage() {
         (g.nip ?? '').toLowerCase().includes(q)
     );
   }, [data.guru, search]);
+
+  const totalJpByGuru = useMemo(() => {
+    const map = new Map<string, number>();
+    data.jadwal.forEach((j) => {
+      const key = j.guru_nama.trim().toLowerCase();
+      map.set(key, (map.get(key) ?? 0) + estimateJpFromJam(j.jam));
+    });
+    return map;
+  }, [data.jadwal]);
 
   const openCreate = () => {
     setEditing(null);
@@ -146,6 +156,7 @@ export function GuruPage() {
                 <th className="py-3 px-4 font-bold">Nama Guru</th>
                 <th className="py-3 px-4 font-bold">NIP</th>
                 <th className="py-3 px-4 font-bold">Mata Pelajaran</th>
+                <th className="py-3 px-4 font-bold text-center">Beban JP</th>
                 <th className="py-3 px-4 font-bold">Jabatan</th>
                 <th className="py-3 px-4 font-bold">Status</th>
                 {editable && <th className="py-3 px-4 font-bold text-right">Aksi</th>}
@@ -153,13 +164,26 @@ export function GuruPage() {
             </thead>
             <tbody className="divide-y divide-[#F4F4FA] text-sm">
               {filtered.length > 0 ? (
-                filtered.map((g) => (
+                filtered.map((g) => {
+                  const jp = totalJpByGuru.get(g.nama.trim().toLowerCase()) ?? 0;
+                  return (
                   <tr key={g.id} className="hover:bg-[#F9F9FE] transition-colors">
                     <td className="py-3 px-4 font-bold text-[#23213D]">{g.nama}</td>
                     <td className="py-3 px-4 text-xs text-[#6E6D86] font-mono tabular-nums">
                       {g.nip || '-'}
                     </td>
                     <td className="py-3 px-4">{g.mapel}</td>
+                    <td className="py-3 px-4 text-center whitespace-nowrap">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums ${
+                          jp > 0
+                            ? 'bg-[#E7F1FF] text-[#2563EB]'
+                            : 'bg-[#F3F4FA] text-[#6E6D86]'
+                        }`}
+                      >
+                        {jp} JP
+                      </span>
+                    </td>
                     <td className="py-3 px-4">
                       <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#EFEAFF] text-[#6D58C8]">
                         {g.jabatan || 'Guru Mapel'}
@@ -195,10 +219,11 @@ export function GuruPage() {
                       </td>
                     )}
                   </tr>
-                ))
+                  );
+                })
               ) : (
                 <tr>
-                  <td colSpan={editable ? 6 : 5}>
+                  <td colSpan={editable ? 7 : 6}>
                     <EmptyState title="Tidak ada data guru ditemukan" />
                   </td>
                 </tr>

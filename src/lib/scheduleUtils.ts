@@ -20,7 +20,7 @@ export const RUMPUN_META: Record<MapelRumpun, RumpunMeta> = {
   agama: {
     key: 'agama',
     label: 'Agama',
-    description: "Al-Qur'an Hadits, Fikih, Akidah, SKI, Tahfidz",
+    description: "Akidah Akhlak, Fikih, Qur'an Hadis, Ilmu Hadis, SKI, Ilmu Tafsir, Ushul Fiqh",
     cardClass: 'schedule-card-agama',
     dotColor: '#10b981',
     swatchBg: 'rgba(16, 185, 129, 0.24)',
@@ -28,7 +28,7 @@ export const RUMPUN_META: Record<MapelRumpun, RumpunMeta> = {
   bahasa: {
     key: 'bahasa',
     label: 'Bahasa',
-    description: 'Bahasa Arab, Indonesia, Inggris, Sastra',
+    description: "Nahwu, Shorof, Istima', Qiroah, Muhadatsah, Kitabah, B. Indonesia, B. Inggris",
     cardClass: 'schedule-card-bahasa',
     dotColor: '#0284c7',
     swatchBg: 'rgba(14, 165, 233, 0.24)',
@@ -44,7 +44,7 @@ export const RUMPUN_META: Record<MapelRumpun, RumpunMeta> = {
   umum: {
     key: 'umum',
     label: 'Umum',
-    description: 'Ekonomi, Sosiologi, Sejarah, PPKn, PJOK, Seni',
+    description: 'P. Pancasila, IPS, Prakarya, Penjasorkes, Ekonomi, Sosiologi',
     cardClass: 'schedule-card-umum',
     dotColor: '#7c3aed',
     swatchBg: 'rgba(139, 92, 246, 0.22)',
@@ -54,13 +54,17 @@ export const RUMPUN_META: Record<MapelRumpun, RumpunMeta> = {
 export function getMapelRumpun(mapel: string): MapelRumpun {
   const m = (mapel || '').toLowerCase();
   if (
-    /qur|hadit|fikih|fiqh|akidah|aqidah|akhlak|\bski\b|sejarah kebudayaan|tahfi|tafsir|ushul|pai\b|arab islam/.test(
+    /akidah|aqidah|akhlak|fikih|fiqh|qur|hadis|hadit|\bski\b|sejarah kebudayaan|tafsir|ushul|tahfi|pai\b/.test(
       m
     )
   ) {
     return 'agama';
   }
-  if (/bahasa|sastra|indonesia|inggris|\barab\b|nahwu|sharaf|shorof/.test(m)) {
+  if (
+    /nahwu|shorof|sharaf|istima|qiroah|qiraah|muhadatsah|kitabah|bahasa|inggris|indonesia|\barab\b|sastra/.test(
+      m
+    )
+  ) {
     return 'bahasa';
   }
   if (/matemat|fisika|kimia|biologi|informatika|\btik\b|\bipa\b|sains|komputer/.test(m)) {
@@ -79,55 +83,107 @@ export interface CanonicalSlot {
   jp: number;
 }
 
+/** 5 Blok Jam KBM Resmi MA Nurul Islam Tengaran TP 2026/2027 (masing-masing = 2 JP). */
 export const CANONICAL_SLOTS_2JP: CanonicalSlot[] = [
   {
     key: 'slot-1-2',
     label: 'Jam 1–2',
     shortLabel: 'jam 1–2',
-    jam: '07.15–08.45',
-    startMin: 7 * 60 + 15,
-    endMin: 8 * 60 + 45,
+    jam: '07.45–08.50',
+    startMin: 7 * 60 + 45,
+    endMin: 8 * 60 + 50,
     jp: 2,
   },
   {
     key: 'slot-3-4',
     label: 'Jam 3–4',
     shortLabel: 'jam 3–4',
-    jam: '08.45–10.15',
-    startMin: 8 * 60 + 45,
-    endMin: 10 * 60 + 15,
+    jam: '08.50–09.55',
+    startMin: 8 * 60 + 50,
+    endMin: 9 * 60 + 55,
     jp: 2,
   },
   {
     key: 'slot-5-6',
     label: 'Jam 5–6',
     shortLabel: 'jam 5–6',
-    jam: '10.35–12.05',
-    startMin: 10 * 60 + 35,
-    endMin: 12 * 60 + 5,
+    jam: '10.10–11.15',
+    startMin: 10 * 60 + 10,
+    endMin: 11 * 60 + 15,
     jp: 2,
   },
   {
     key: 'slot-7-8',
     label: 'Jam 7–8',
     shortLabel: 'jam 7–8',
-    jam: '12.45–14.15',
-    startMin: 12 * 60 + 45,
-    endMin: 14 * 60 + 15,
+    jam: '11.15–12.20',
+    startMin: 11 * 60 + 15,
+    endMin: 12 * 60 + 20,
+    jp: 2,
+  },
+  {
+    key: 'slot-9-10',
+    label: 'Jam 9–10',
+    shortLabel: 'jam 9–10',
+    jam: '12.50–13.55',
+    startMin: 12 * 60 + 50,
+    endMin: 13 * 60 + 55,
     jp: 2,
   },
 ];
 
+/** 10 slot satuan (1 JP) yang mengikuti batas istirahat resmi 2026/2027. */
 export const CANONICAL_SLOTS_1JP: CanonicalSlot[] = [
-  { key: 'jp-1', label: 'Jam 1', shortLabel: 'jam 1', jam: '07.15–08.00', startMin: 7 * 60 + 15, endMin: 8 * 60, jp: 1 },
-  { key: 'jp-2', label: 'Jam 2', shortLabel: 'jam 2', jam: '08.00–08.45', startMin: 8 * 60, endMin: 8 * 60 + 45, jp: 1 },
-  { key: 'jp-3', label: 'Jam 3', shortLabel: 'jam 3', jam: '08.45–09.30', startMin: 8 * 60 + 45, endMin: 9 * 60 + 30, jp: 1 },
-  { key: 'jp-4', label: 'Jam 4', shortLabel: 'jam 4', jam: '09.30–10.15', startMin: 9 * 60 + 30, endMin: 10 * 60 + 15, jp: 1 },
-  { key: 'jp-5', label: 'Jam 5', shortLabel: 'jam 5', jam: '10.35–11.20', startMin: 10 * 60 + 35, endMin: 11 * 60 + 20, jp: 1 },
-  { key: 'jp-6', label: 'Jam 6', shortLabel: 'jam 6', jam: '11.20–12.05', startMin: 11 * 60 + 20, endMin: 12 * 60 + 5, jp: 1 },
-  { key: 'jp-7', label: 'Jam 7', shortLabel: 'jam 7', jam: '12.45–13.30', startMin: 12 * 60 + 45, endMin: 13 * 60 + 30, jp: 1 },
-  { key: 'jp-8', label: 'Jam 8', shortLabel: 'jam 8', jam: '13.30–14.15', startMin: 13 * 60 + 30, endMin: 14 * 60 + 15, jp: 1 },
+  { key: 'jp-1', label: 'Jam 1', shortLabel: 'jam 1', jam: '07.45–08.17', startMin: 7 * 60 + 45, endMin: 8 * 60 + 17, jp: 1 },
+  { key: 'jp-2', label: 'Jam 2', shortLabel: 'jam 2', jam: '08.17–08.50', startMin: 8 * 60 + 17, endMin: 8 * 60 + 50, jp: 1 },
+  { key: 'jp-3', label: 'Jam 3', shortLabel: 'jam 3', jam: '08.50–09.22', startMin: 8 * 60 + 50, endMin: 9 * 60 + 22, jp: 1 },
+  { key: 'jp-4', label: 'Jam 4', shortLabel: 'jam 4', jam: '09.22–09.55', startMin: 9 * 60 + 22, endMin: 9 * 60 + 55, jp: 1 },
+  { key: 'jp-5', label: 'Jam 5', shortLabel: 'jam 5', jam: '10.10–10.42', startMin: 10 * 60 + 10, endMin: 10 * 60 + 42, jp: 1 },
+  { key: 'jp-6', label: 'Jam 6', shortLabel: 'jam 6', jam: '10.42–11.15', startMin: 10 * 60 + 42, endMin: 11 * 60 + 15, jp: 1 },
+  { key: 'jp-7', label: 'Jam 7', shortLabel: 'jam 7', jam: '11.15–11.47', startMin: 11 * 60 + 15, endMin: 11 * 60 + 47, jp: 1 },
+  { key: 'jp-8', label: 'Jam 8', shortLabel: 'jam 8', jam: '11.47–12.20', startMin: 11 * 60 + 47, endMin: 12 * 60 + 20, jp: 1 },
+  { key: 'jp-9', label: 'Jam 9', shortLabel: 'jam 9', jam: '12.50–13.22', startMin: 12 * 60 + 50, endMin: 13 * 60 + 22, jp: 1 },
+  { key: 'jp-10', label: 'Jam 10', shortLabel: 'jam 10', jam: '13.22–13.55', startMin: 13 * 60 + 22, endMin: 13 * 60 + 55, jp: 1 },
 ];
+
+export const PEMBIASAAN_JAM = '07.15–07.45';
+export const PEMBIASAAN_BY_DAY: Record<Hari, string> = {
+  Senin: 'Apel / Wali Kelas',
+  Selasa: 'Duha & Inspirasi Pagi',
+  Rabu: 'Duha & Inspirasi Pagi',
+  Kamis: 'Duha & Inspirasi Pagi',
+  Jumat: 'Duha & Inspirasi Pagi',
+  Sabtu: 'Senam / Bersih Lingkungan',
+};
+
+export const ISTIRAHAT_AFTER_SLOT_2JP: Record<number, { label: string; jam: string }> = {
+  1: { label: 'Istirahat 1', jam: '09.55–10.10' },
+  3: { label: 'Istirahat 2', jam: '12.20–12.50' },
+};
+
+export function isSlotActiveOnDay(
+  hari: Hari,
+  slotIdx: number,
+  mode: '2jp' | '1jp' = '2jp'
+): boolean {
+  if (mode === '2jp') {
+    if (hari === 'Jumat') return slotIdx <= 2; // Jumat hanya sampai Jam 5–6
+    if (hari === 'Sabtu') return slotIdx === 0; // Sabtu hanya Jam 1–2
+    return true;
+  }
+  if (hari === 'Jumat') return slotIdx <= 5;
+  if (hari === 'Sabtu') return slotIdx <= 1;
+  return true;
+}
+
+export function isSabtuEkstrakurikuler(
+  hari: Hari,
+  slotIdx: number,
+  mode: '2jp' | '1jp' = '2jp'
+): boolean {
+  if (hari !== 'Sabtu') return false;
+  return mode === '2jp' ? slotIdx >= 1 : slotIdx >= 2;
+}
 
 export function parseJamRange(raw: string): [number, number] | null {
   const matches = (raw || '').replace(/:/g, '.').match(/(\d{1,2})\.(\d{2})/g);
@@ -145,12 +201,14 @@ export function formatJamDisplay(jam: string): string {
   return (jam || '').replace(/\s*[-–]\s*/g, '–').replace(/:/g, '.').trim();
 }
 
+/** Setiap blok KBM resmi (65 menit maupun blok khusus Matematika 90 menit) bernilai 2 JP. */
 export function estimateJpFromJam(jam: string): number {
   const range = parseJamRange(jam);
   if (!range) return 2;
   const duration = range[1] - range[0];
-  if (duration <= 55) return 1;
-  return Math.max(1, Math.round(duration / 45));
+  if (duration < 50) return 1;
+  if (duration <= 105) return 2;
+  return Math.max(2, Math.round(duration / 35));
 }
 
 export function matchJadwalToSlotIndex(jam: string, mode: '2jp' | '1jp' = '2jp'): number {
@@ -189,7 +247,7 @@ export function getGridSlotsForSchedules(items: Array<{ jam: string }>): Canonic
   return hasSingleJp ? CANONICAL_SLOTS_1JP : CANONICAL_SLOTS_2JP;
 }
 
-/** Mengambil jadwal milik guru/akun aktif (match guru_id -> nama inti -> mapel_ampu). */
+/** Mengambil jadwal milik guru/akun aktif (match guru_id -> nama lengkap/inti -> mapel_ampu). */
 export function getJadwalForTeacher(
   jadwalList: Jadwal[],
   profile: Pengguna | null,
@@ -203,7 +261,6 @@ export function getJadwalForTeacher(
   const linkedGuruName = (linkedGuru?.nama || '').toLowerCase().trim();
   const profileFullName = (profile.nama || '').toLowerCase().trim();
   const profileCoreName = splitNamaDanGelar(profile).nama_inti.toLowerCase().trim();
-  const profileMapel = (profile.mapel_ampu || '').toLowerCase().trim();
 
   const byIdentity = jadwalList.filter((j) => {
     const jGuru = (j.guru_nama || '').toLowerCase().trim();
@@ -217,11 +274,36 @@ export function getJadwalForTeacher(
 
   if (byIdentity.length > 0) return byIdentity;
 
-  if (profileMapel) {
-    return jadwalList.filter((j) => j.mapel.toLowerCase().trim() === profileMapel);
+  // Jika akun merupakan guru terhubung (guru_id ada) tapi belum punya slot (mis. 0 JP),
+  // jangan tampilkan jadwal guru lain yang kebetulan mengajar mapel sama!
+  if (linkedGuru) return [];
+
+  const profileMapelList = (profile.mapel_ampu || '')
+    .split(',')
+    .map((m) => m.toLowerCase().trim())
+    .filter(Boolean);
+
+  if (profileMapelList.length > 0) {
+    return jadwalList.filter((j) => profileMapelList.includes(j.mapel.toLowerCase().trim()));
   }
 
   return [];
+}
+
+/**
+ * Mengecek apakah dua jadwal adalah kelas gabungan resmi yang disengaja
+ * (guru sama, mapel sama, waktu persis sama — contoh Matematika khusus XII.2 & XII.3).
+ */
+function isIntentionalCombinedClass(
+  a: Pick<Jadwal, 'hari' | 'jam' | 'kelas_id' | 'mapel' | 'guru_nama'>,
+  b: Pick<Jadwal, 'hari' | 'jam' | 'kelas_id' | 'mapel' | 'guru_nama'>
+): boolean {
+  if (a.kelas_id === b.kelas_id) return false;
+  if (a.guru_nama.trim().toLowerCase() !== b.guru_nama.trim().toLowerCase()) return false;
+  if (a.mapel.trim().toLowerCase() !== b.mapel.trim().toLowerCase()) return false;
+  const jamA = formatJamDisplay(a.jam);
+  const jamB = formatJamDisplay(b.jam);
+  return jamA === jamB && (jamA === '07.30–09.00' || jamA === '10.00–11.30');
 }
 
 /** Menghitung konflik/bentrok guru & kelas pada daftar jadwal. */
@@ -247,7 +329,7 @@ export function analyzeScheduleConflicts(
           `Bentrok kelas ${kelasA} pada ${a.hari} (${formatJamDisplay(a.jam)}): ${a.mapel} vs ${b.mapel}`
         );
       }
-      if (guruA && guruA === guruB) {
+      if (guruA && guruA === guruB && !isIntentionalCombinedClass(a, b)) {
         conflicts.push(
           `Bentrok guru ${a.guru_nama} pada ${a.hari} (${formatJamDisplay(a.jam)}): ${kelasA} vs ${kelasB}`
         );
@@ -307,9 +389,9 @@ interface PendingSession {
 
 /**
  * Algoritma Auto-Scheduler anti-bentrok deterministik (tanpa API eksternal):
- * 1. Urutkan sesi paling terbatas terlebih dahulu (beban guru + beban kelas tertinggi).
- * 2. Distribusikan merata lintas hari (hindari mapel sama di hari yang sama bila memungkinkan).
- * 3. Lakukan pass repair 1-langkah swap jika ada sesi yang belum mendapat slot.
+ * 1. Mematuhi batas jam efektif Jumat (s.d. Jam 5–6) dan Sabtu (Jam 1–2 saja).
+ * 2. Urutkan sesi paling terbatas terlebih dahulu (beban guru + beban kelas tertinggi).
+ * 3. Distribusikan merata lintas hari & lakukan pass repair swap 1-langkah.
  */
 export function generateAutoSchedule(params: AutoScheduleParams): AutoScheduleResult {
   const {
@@ -323,10 +405,10 @@ export function generateAutoSchedule(params: AutoScheduleParams): AutoScheduleRe
   } = params;
 
   const daysUsed = HARI_LIST.slice(0, daysCount);
-  const slotsUsed = pattern === 'satuan_1jp' ? CANONICAL_SLOTS_1JP : CANONICAL_SLOTS_2JP;
-  const sessionJp = pattern === 'satuan_1jp' ? 1 : 2;
+  const mode: '2jp' | '1jp' = pattern === 'satuan_1jp' ? '1jp' : '2jp';
+  const slotsUsed = mode === '1jp' ? CANONICAL_SLOTS_1JP : CANONICAL_SLOTS_2JP;
+  const sessionJp = mode === '1jp' ? 1 : 2;
 
-  // Bangun daftar sesi per kelas
   const sessions: PendingSession[] = [];
   const teacherDemand = new Map<string, number>();
   const classDemand = new Map<number, number>();
@@ -344,7 +426,7 @@ export function generateAutoSchedule(params: AutoScheduleParams): AutoScheduleRe
           mapel: cleanMapel,
           guru_nama: cleanGuru,
           kelas_id: kelasId,
-          ruang: alloc.ruang.trim() || 'R. Kelas',
+          ruang: alloc.ruang.trim() || `R. ${kelasNameById.get(kelasId) ?? 'Kelas'}`,
           jp: sessionJp,
           weight: 0,
         });
@@ -365,7 +447,6 @@ export function generateAutoSchedule(params: AutoScheduleParams): AutoScheduleRe
 
   sessions.sort((a, b) => b.weight - a.weight);
 
-  // Semua kombinasi (dayIdx, slotIdx)
   interface PlacedEntry {
     session: PendingSession;
     dayIdx: number;
@@ -381,6 +462,8 @@ export function generateAutoSchedule(params: AutoScheduleParams): AutoScheduleRe
     slotIdx: number,
     ignoreEntry?: PlacedEntry
   ): boolean => {
+    if (!isSlotActiveOnDay(daysUsed[dayIdx], slotIdx, mode)) return false;
+
     const gKey = session.guru_nama.toLowerCase();
     for (const entry of placed) {
       if (ignoreEntry && entry === ignoreEntry) continue;
@@ -411,11 +494,15 @@ export function generateAutoSchedule(params: AutoScheduleParams): AutoScheduleRe
       }
     }
 
-    // Beri sedikit rotasi berdasarkan seedOffset agar klik ulang menghasilkan variasi rapi
     const tieBreak = (((dayIdx + seedOffset) * 3 + slotIdx) % daysUsed.length) * 0.05;
-
-    // Prioritaskan hindari mapel sama di hari sama, ratakan beban harian kelas & guru, isi slot pagi dulu
-    return sameMapelOnDay * 50 + classOnDay * 8 + teacherOnDay * 4 + slotIdx * 1.6 + slotUsageTotal * 0.3 + tieBreak;
+    return (
+      sameMapelOnDay * 50 +
+      classOnDay * 8 +
+      teacherOnDay * 4 +
+      slotIdx * 1.6 +
+      slotUsageTotal * 0.3 +
+      tieBreak
+    );
   };
 
   for (const session of sessions) {
@@ -437,7 +524,6 @@ export function generateAutoSchedule(params: AutoScheduleParams): AutoScheduleRe
     }
   }
 
-  // Pass repair 1-langkah swap untuk sesi yang belum terpasang
   const stillUnplaced: PendingSession[] = [];
   for (const session of unplaced) {
     let repaired = false;
@@ -448,7 +534,6 @@ export function generateAutoSchedule(params: AutoScheduleParams): AutoScheduleRe
         for (let sl = 0; sl < slotsUsed.length; sl++) {
           if (d === target.dayIdx && sl === target.slotIdx) continue;
           if (!isCellAllowed(target.session, d, sl, target)) continue;
-          // Lakukan swap
           const oldD = target.dayIdx;
           const oldSl = target.slotIdx;
           target.dayIdx = d;
@@ -464,7 +549,9 @@ export function generateAutoSchedule(params: AutoScheduleParams): AutoScheduleRe
     }
   }
 
-  placed.sort((a, b) => a.dayIdx - b.dayIdx || a.slotIdx - b.slotIdx || a.session.kelas_id - b.session.kelas_id);
+  placed.sort(
+    (a, b) => a.dayIdx - b.dayIdx || a.slotIdx - b.slotIdx || a.session.kelas_id - b.session.kelas_id
+  );
 
   const schedule: ScheduleDraftRow[] = placed.map((entry) => ({
     hari: daysUsed[entry.dayIdx],
@@ -477,7 +564,6 @@ export function generateAutoSchedule(params: AutoScheduleParams): AutoScheduleRe
 
   const { conflictCount, conflicts } = analyzeScheduleConflicts(schedule, kelasNameById);
 
-  // Rekap beban mengajar per guru
   const teacherMap = new Map<
     string,
     { guru_nama: string; mapelSet: Set<string>; sessionCount: number; totalJp: number; days: Set<Hari> }

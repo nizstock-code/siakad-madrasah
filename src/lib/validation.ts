@@ -31,7 +31,7 @@ export const guruSchema = z.object({
 export const kelasSchema = z.object({
   nama_kelas: z.string().trim().min(2, 'Nama kelas wajib diisi').max(40),
   tingkat: z.enum(['X', 'XI', 'XII']),
-  jurusan: z.enum(['IPA', 'IPS', 'Keagamaan']),
+  jurusan: z.enum(['Umum', 'IPA', 'IPS', 'Keagamaan']),
   wali_kelas: z.string().trim().max(120),
   kapasitas: z.number().int().min(1, 'Minimal 1 siswa').max(60, 'Maksimal 60 siswa'),
 });
