@@ -550,13 +550,13 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
     </div>
   );
 
-  // Panel Khusus Kepala Sekolah: Monitoring Live Read-Only
+  // Panel Khusus Kepala Madrasah: Monitoring Live Read-Only
   const renderKepsekLiveMonitoring = () => (
     <section className="glass-card p-5 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-extrabold" style={{ color: 'var(--ink)' }}>
-            Monitoring Live Kepala Sekolah (Read-Only)
+            Monitoring Live Kepala Madrasah (Read-Only)
           </h2>
           <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
             Ringkasan kehadiran guru, keterisian jurnal kelas, dan rekap absensi siswa hari ini.

@@ -619,6 +619,16 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .liquid-orb,
+  .fade-in {
+    animation: none !important;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

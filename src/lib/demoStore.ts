@@ -1,124 +1,110 @@
-import { DEFAULT_PENGATURAN } from './constants';
+import { DEFAULT_PENGATURAN, ROLE_DUMMY_ACCOUNTS, ROLE_PRIORITY } from './constants';
 import { getTodayISO } from './format';
 import type { AcademicDataState, Pengguna } from '../types/database';
 
-const DATA_KEY = 'siakad-ma-demo-data-v2';
+const DATA_KEY = 'siakad-ma-demo-data-v3';
 const SESSION_KEY = 'siakad-ma-demo-user-id';
 
 export function buildDemoSeed(): AcademicDataState {
   const today = getTodayISO();
+  const seededPengguna: Pengguna[] = ROLE_PRIORITY.map((rk) => ({
+    ...ROLE_DUMMY_ACCOUNTS[rk],
+    roles: [...ROLE_DUMMY_ACCOUNTS[rk].roles],
+  }));
+
   return {
     pengaturan: { ...DEFAULT_PENGATURAN },
-    pengguna: [
-      {
-        id: 'demo-admin',
-        username: 'admin',
-        email: 'admin@manista.sch.id',
-        nama: 'Administrator TU',
-        role: 'admin',
-        roles: ['admin'],
-        guru_id: null,
-        kelas_binaan: '',
-        mapel_ampu: '',
-        is_active: true,
-      },
-      {
-        id: 'demo-kepsek',
-        username: 'kepsek',
-        email: 'kepsek@manista.sch.id',
-        nama: 'Nurhadi Susilo, M.Pd.',
-        role: 'kepsek',
-        roles: ['kepsek'],
-        guru_id: null,
-        kelas_binaan: '',
-        mapel_ampu: '',
-        is_active: true,
-      },
-      {
-        id: 'demo-mahmud',
-        username: 'mahmud.yunus',
-        email: 'mahmud@manista.sch.id',
-        nama: 'Drs. H. Mahmud Yunus, M.Pd.I',
-        role: 'wali_kelas',
-        roles: ['waka_kesiswaan', 'wali_kelas', 'guru'],
-        guru_id: 1,
-        kelas_binaan: 'X IPA 1',
-        mapel_ampu: "Al-Qur'an Hadits",
-        is_active: true,
-      },
-      {
-        id: 'demo-siti',
-        username: 'siti.aminah',
-        email: 'siti@manista.sch.id',
-        nama: 'Siti Aminah, S.Si., M.Pd.',
-        role: 'waka_kurikulum',
-        roles: ['waka_kurikulum', 'wali_kelas', 'guru'],
-        guru_id: 2,
-        kelas_binaan: 'XII IPA 1',
-        mapel_ampu: 'Matematika',
-        is_active: true,
-      },
-      {
-        id: 'demo-rizqi',
-        username: 'm.rizqi',
-        email: 'rizqi@manista.sch.id',
-        nama: 'Muhammad Rizqi, S.Pd.',
-        role: 'guru',
-        roles: ['guru'],
-        guru_id: 3,
-        kelas_binaan: '',
-        mapel_ampu: 'Fisika',
-        is_active: true,
-      },
-      {
-        id: 'demo-hidayah',
-        username: 'nur.hidayah',
-        email: 'hidayah@manista.sch.id',
-        nama: 'Nur Hidayah, S.Pd.',
-        role: 'wali_kelas',
-        roles: ['wali_kelas', 'guru'],
-        guru_id: 4,
-        kelas_binaan: 'XI IPS 1',
-        mapel_ampu: 'Ekonomi',
-        is_active: true,
-      },
-      {
-        id: 'demo-abdurrahman',
-        username: 'abdurrahman',
-        email: 'abdurrahman@manista.sch.id',
-        nama: 'Ust. Abdurrahman, Lc., M.A.',
-        role: 'guru',
-        roles: ['guru'],
-        guru_id: 5,
-        kelas_binaan: '',
-        mapel_ampu: 'Bahasa Arab',
-        is_active: true,
-      },
-      {
-        id: 'demo-dewi',
-        username: 'dewi.kartika',
-        email: 'dewi@manista.sch.id',
-        nama: 'Dewi Kartika Sari, M.Pd.',
-        role: 'guru',
-        roles: ['guru'],
-        guru_id: 6,
-        kelas_binaan: '',
-        mapel_ampu: 'Biologi',
-        is_active: true,
-      },
-    ],
+    pengguna: seededPengguna,
     kelas: [
-      { id: 1, nama_kelas: 'X IPA 1', tingkat: 'X', jurusan: 'IPA', wali_kelas: 'Drs. H. Mahmud Yunus, M.Pd.I', kapasitas: 32, is_active: true },
-      { id: 2, nama_kelas: 'XI IPS 1', tingkat: 'XI', jurusan: 'IPS', wali_kelas: 'Nur Hidayah, S.Pd.', kapasitas: 32, is_active: true },
-      { id: 3, nama_kelas: 'XII IPA 1', tingkat: 'XII', jurusan: 'IPA', wali_kelas: 'Siti Aminah, S.Si., M.Pd.', kapasitas: 30, is_active: true },
+      {
+        id: 1,
+        nama_kelas: 'X IPA 1',
+        tingkat: 'X',
+        jurusan: 'IPA',
+        wali_kelas: 'M. Hasan Basri, S.Pd.I.',
+        kapasitas: 32,
+        is_active: true,
+      },
+      {
+        id: 2,
+        nama_kelas: 'XI-MIPA 1',
+        tingkat: 'XI',
+        jurusan: 'IPA',
+        wali_kelas: 'Nurul Hidayah, S.Pd., Gr.',
+        kapasitas: 32,
+        is_active: true,
+      },
+      {
+        id: 3,
+        nama_kelas: 'XII IPA 1',
+        tingkat: 'XII',
+        jurusan: 'IPA',
+        wali_kelas: 'Dra. Hj. Siti Aminah, M.Pd.',
+        kapasitas: 30,
+        is_active: true,
+      },
     ],
     guru: [
-      { id: 1, nip: '198204122009011004', nama: 'Drs. H. Mahmud Yunus, M.Pd.I', mapel: "Al-Qur'an Hadits", jabatan: 'Wali Kelas X IPA 1', no_hp: '081234567001', status: 'Aktif', is_active: true },
-      { id: 2, nip: '198607192011012008', nama: 'Siti Aminah, S.Si., M.Pd.', mapel: 'Matematika', jabatan: 'Wali Kelas XII IPA 1', no_hp: '081234567002', status: 'Aktif', is_active: true },
-      { id: 3, nip: '198911032015031002', nama: 'Muhammad Rizqi, S.Pd.', mapel: 'Fisika', jabatan: 'Guru Mapel', no_hp: '081234567003', status: 'Aktif', is_active: true },
-      { id: 4, nip: '199002142019032005', nama: 'Nur Hidayah, S.Pd.', mapel: 'Ekonomi', jabatan: 'Wali Kelas XI IPS 1', no_hp: '081234567004', status: 'Aktif', is_active: true },
-      { id: 5, nip: '198405222014021001', nama: 'Ust. Abdurrahman, Lc., M.A.', mapel: 'Bahasa Arab', jabatan: 'Guru Mapel', no_hp: '081234567005', status: 'Aktif', is_active: true },
-      { id: 6, nip: '198709102016042009', nama: 'Dewi Kartika Sari, M.Pd.', mapel: 'Biologi', jabatan: 'Kepala Lab IPA', no_hp: '081234567006', status: 'Aktif', is_active: true },
+      {
+        id: 1,
+        nip: '197603222005012006',
+        nama: 'Dra. Hj. Siti Aminah, M.Pd.',
+        mapel: 'Matematika',
+        jabatan: 'Waka Kurikulum',
+        no_hp: '081228451003',
+        status: 'Aktif',
+        is_active: true,
+      },
+      {
+        id: 2,
+        nip: '198311092011011007',
+        nama: 'M. Hasan Basri, S.Pd.I.',
+        mapel: "Al-Qur'an Hadits",
+        jabatan: 'Waka Kesiswaan',
+        no_hp: '081228451004',
+        status: 'Aktif',
+        is_active: true,
+      },
+      {
+        id: 3,
+        nip: '199106152019032011',
+        nama: 'Nurul Hidayah, S.Pd., Gr.',
+        mapel: 'Biologi',
+        jabatan: 'Wali Kelas XI-MIPA 1',
+        no_hp: '081228451005',
+        status: 'Aktif',
+        is_active: true,
+      },
+      {
+        id: 4,
+        nip: '198909242015031005',
+        nama: 'Abdul Rahman, S.Si.',
+        mapel: 'Fisika',
+        jabatan: 'Guru Mapel',
+        no_hp: '081228451006',
+        status: 'Aktif',
+        is_active: true,
+      },
+      {
+        id: 5,
+        nip: '198405222014021001',
+        nama: 'Ust. Abdurrahman, Lc., M.A.',
+        mapel: 'Bahasa Arab',
+        jabatan: 'Guru Mapel',
+        no_hp: '081234567005',
+        status: 'Aktif',
+        is_active: true,
+      },
+      {
+        id: 6,
+        nip: '198709102016042009',
+        nama: 'Dewi Kartika Sari, M.Pd.',
+        mapel: 'Ekonomi',
+        jabatan: 'Kepala Lab IPS',
+        no_hp: '081234567006',
+        status: 'Aktif',
+        is_active: true,
+      },
     ],
     siswa: [
       { id: 1, nis: '2026001', nisn: '0081234501', nama: 'Ahmad Zaki Al-Farizi', jk: 'L', kelas_id: 1, no_hp: '085611110001', status: 'Aktif', is_active: true },
@@ -133,11 +119,11 @@ export function buildDemoSeed(): AcademicDataState {
       { id: 10, nis: '2024010', nisn: '0061234510', nama: 'Zahra Amelia Putri', jk: 'P', kelas_id: 3, no_hp: '085611110010', status: 'Aktif', is_active: true },
     ],
     jadwal: [
-      { id: 1, hari: 'Senin', jam: '07.00 - 08.30', kelas_id: 3, mapel: 'Matematika', guru_nama: 'Siti Aminah, S.Si., M.Pd.', ruang: 'R. 301' },
-      { id: 2, hari: 'Senin', jam: '08.30 - 10.00', kelas_id: 3, mapel: 'Fisika', guru_nama: 'Muhammad Rizqi, S.Pd.', ruang: 'Lab Fisika' },
-      { id: 3, hari: 'Selasa', jam: '07.00 - 08.30', kelas_id: 1, mapel: "Al-Qur'an Hadits", guru_nama: 'Drs. H. Mahmud Yunus, M.Pd.I', ruang: 'R. 101' },
-      { id: 4, hari: 'Rabu', jam: '07.00 - 08.30', kelas_id: 2, mapel: 'Ekonomi', guru_nama: 'Nur Hidayah, S.Pd.', ruang: 'R. 202' },
-      { id: 5, hari: 'Kamis', jam: '08.30 - 10.00', kelas_id: 1, mapel: 'Fisika', guru_nama: 'Muhammad Rizqi, S.Pd.', ruang: 'Lab Fisika' },
+      { id: 1, hari: 'Senin', jam: '07.00 - 08.30', kelas_id: 3, mapel: 'Matematika', guru_nama: 'Dra. Hj. Siti Aminah, M.Pd.', ruang: 'R. 301' },
+      { id: 2, hari: 'Senin', jam: '08.30 - 10.00', kelas_id: 3, mapel: 'Fisika', guru_nama: 'Abdul Rahman, S.Si.', ruang: 'Lab Fisika' },
+      { id: 3, hari: 'Selasa', jam: '07.00 - 08.30', kelas_id: 1, mapel: "Al-Qur'an Hadits", guru_nama: 'M. Hasan Basri, S.Pd.I.', ruang: 'R. 101' },
+      { id: 4, hari: 'Rabu', jam: '07.00 - 08.30', kelas_id: 2, mapel: 'Biologi', guru_nama: 'Nurul Hidayah, S.Pd., Gr.', ruang: 'Lab Biologi' },
+      { id: 5, hari: 'Kamis', jam: '08.30 - 10.00', kelas_id: 2, mapel: 'Fisika', guru_nama: 'Abdul Rahman, S.Si.', ruang: 'Lab Fisika' },
       { id: 6, hari: 'Jumat', jam: '07.30 - 09.00', kelas_id: 3, mapel: 'Bahasa Arab', guru_nama: 'Ust. Abdurrahman, Lc., M.A.', ruang: 'R. 301' },
     ],
     absensi: [
@@ -146,18 +132,19 @@ export function buildDemoSeed(): AcademicDataState {
       { id: 3, tanggal: today, siswa_id: 3, kelas_id: 1, status: 'Izin', keterangan: 'Lomba MTQ Kabupaten' },
       { id: 4, tanggal: today, siswa_id: 4, kelas_id: 2, status: 'Hadir', keterangan: '' },
       { id: 5, tanggal: today, siswa_id: 5, kelas_id: 2, status: 'Alpha', keterangan: 'Belum ada keterangan' },
-      { id: 6, tanggal: today, siswa_id: 7, kelas_id: 3, status: 'Hadir', keterangan: '' },
-      { id: 7, tanggal: today, siswa_id: 8, kelas_id: 3, status: 'Hadir', keterangan: '' },
-      { id: 8, tanggal: today, siswa_id: 9, kelas_id: 3, status: 'Sakit', keterangan: 'Demam (surat dokter)' },
-      { id: 9, tanggal: today, siswa_id: 10, kelas_id: 3, status: 'Hadir', keterangan: '' },
+      { id: 6, tanggal: today, siswa_id: 6, kelas_id: 2, status: 'Hadir', keterangan: '' },
+      { id: 7, tanggal: today, siswa_id: 7, kelas_id: 3, status: 'Hadir', keterangan: '' },
+      { id: 8, tanggal: today, siswa_id: 8, kelas_id: 3, status: 'Hadir', keterangan: '' },
+      { id: 9, tanggal: today, siswa_id: 9, kelas_id: 3, status: 'Sakit', keterangan: 'Demam (surat dokter)' },
+      { id: 10, tanggal: today, siswa_id: 10, kelas_id: 3, status: 'Hadir', keterangan: '' },
     ],
     jurnal_mengajar: [
       {
         id: 1,
         tanggal: today,
         jadwal_id: 1,
-        guru_id: 2,
-        guru_nama: 'Siti Aminah, S.Si., M.Pd.',
+        guru_id: 1,
+        guru_nama: 'Dra. Hj. Siti Aminah, M.Pd.',
         kelas_id: 3,
         mapel: 'Matematika',
         jam_ke: '07.00 - 08.30',
@@ -170,8 +157,8 @@ export function buildDemoSeed(): AcademicDataState {
         id: 2,
         tanggal: today,
         jadwal_id: 2,
-        guru_id: 3,
-        guru_nama: 'Muhammad Rizqi, S.Pd.',
+        guru_id: 4,
+        guru_nama: 'Abdul Rahman, S.Si.',
         kelas_id: 3,
         mapel: 'Fisika',
         jam_ke: '08.30 - 10.00',
@@ -185,8 +172,8 @@ export function buildDemoSeed(): AcademicDataState {
       { id: 1, tanggal: today, guru_id: 1, jam_masuk: '06:48', status: 'Hadir', keterangan: 'Tepat waktu' },
       { id: 2, tanggal: today, guru_id: 2, jam_masuk: '06:52', status: 'Hadir', keterangan: 'Tepat waktu' },
       { id: 3, tanggal: today, guru_id: 3, jam_masuk: '06:55', status: 'Hadir', keterangan: 'Tepat waktu' },
-      { id: 4, tanggal: today, guru_id: 4, jam_masuk: '', status: 'Dinas Luar', keterangan: 'MGMP Ekonomi Kabupaten' },
-      { id: 5, tanggal: today, guru_id: 5, jam_masuk: '07:02', status: 'Hadir', keterangan: '' },
+      { id: 4, tanggal: today, guru_id: 4, jam_masuk: '06:58', status: 'Hadir', keterangan: 'Tepat waktu' },
+      { id: 5, tanggal: today, guru_id: 5, jam_masuk: '', status: 'Dinas Luar', keterangan: 'MGMP Bahasa Arab Kabupaten' },
       { id: 6, tanggal: today, guru_id: 6, jam_masuk: '', status: 'Izin', keterangan: 'Keperluan keluarga' },
     ],
     nilai: [
@@ -194,9 +181,12 @@ export function buildDemoSeed(): AcademicDataState {
       { id: 2, siswa_id: 8, mapel: 'Matematika', semester: 'Ganjil', tugas: 95, uts: 92, uas: 96, nilai_akhir: 94.5, catatan_wali: 'Prestasi akademik sangat membanggakan.' },
       { id: 3, siswa_id: 9, mapel: 'Matematika', semester: 'Ganjil', tugas: 80, uts: 78, uas: 84, nilai_akhir: 81.0, catatan_wali: 'Perlu menjaga kesehatan dan konsistensi belajar.' },
       { id: 4, siswa_id: 10, mapel: 'Matematika', semester: 'Ganjil', tugas: 88, uts: 86, uas: 90, nilai_akhir: 88.2, catatan_wali: 'Meningkat pesat di semester ini.' },
-      { id: 5, siswa_id: 7, mapel: 'Fisika', semester: 'Ganjil', tugas: 86, uts: 84, uas: 88, nilai_akhir: 86.2, catatan_wali: '' },
-      { id: 6, siswa_id: 8, mapel: 'Fisika', semester: 'Ganjil', tugas: 92, uts: 90, uas: 94, nilai_akhir: 92.2, catatan_wali: '' },
-      { id: 7, siswa_id: 1, mapel: 'Fisika', semester: 'Ganjil', tugas: 84, uts: 80, uas: 85, nilai_akhir: 83.2, catatan_wali: '' },
+      { id: 5, siswa_id: 4, mapel: 'Biologi', semester: 'Ganjil', tugas: 91, uts: 89, uas: 93, nilai_akhir: 91.2, catatan_wali: 'Aktif dalam praktikum laboratorium.' },
+      { id: 6, siswa_id: 5, mapel: 'Biologi', semester: 'Ganjil', tugas: 78, uts: 76, uas: 82, nilai_akhir: 79.0, catatan_wali: 'Perlu peningkatan kehadiran dan ketepatan waktu.' },
+      { id: 7, siswa_id: 6, mapel: 'Biologi', semester: 'Ganjil', tugas: 89, uts: 87, uas: 90, nilai_akhir: 88.8, catatan_wali: 'Konsisten dan teliti dalam tugas.' },
+      { id: 8, siswa_id: 7, mapel: 'Fisika', semester: 'Ganjil', tugas: 86, uts: 84, uas: 88, nilai_akhir: 86.2, catatan_wali: '' },
+      { id: 9, siswa_id: 8, mapel: 'Fisika', semester: 'Ganjil', tugas: 92, uts: 90, uas: 94, nilai_akhir: 92.2, catatan_wali: '' },
+      { id: 10, siswa_id: 1, mapel: 'Fisika', semester: 'Ganjil', tugas: 84, uts: 80, uas: 85, nilai_akhir: 83.2, catatan_wali: '' },
     ],
     kesiswaan: [
       { id: 1, siswa_id: 8, jenis: 'Prestasi', kategori: 'Akademik', poin: 25, tanggal: today, keterangan: 'Juara 1 KSM Matematika Tingkat Provinsi', status_verifikasi: 'Terverifikasi' },
@@ -240,6 +230,20 @@ export function saveDemoData(state: AcademicDataState): void {
   } catch {
     // Abaikan quota error
   }
+}
+
+export function updateDemoProfile(userId: string, patch: Partial<Pengguna>): Pengguna | null {
+  const state = loadDemoData();
+  let updated: Pengguna | null = null;
+  const nextPengguna = state.pengguna.map((u) => {
+    if (u.id !== userId) return u;
+    updated = { ...u, ...patch };
+    return updated;
+  });
+  if (updated) {
+    saveDemoData({ ...state, pengguna: nextPengguna });
+  }
+  return updated;
 }
 
 export function getDemoUserId(): string | null {

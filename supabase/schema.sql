@@ -1338,3 +1338,107 @@ create policy "madrasah_assets_admin_delete"
     bucket_id = 'madrasah-assets'
     and private.has_any_role(array['admin'])
   );
+
+-- =============================================================================
+-- MIGRASI 004: PROFIL PENGGUNA LENGKAP, AVATAR STORAGE, SELF-UPDATE RLS & SEED 6 AKUN
+-- Aman dijalankan ulang (idempotent)
+-- =============================================================================
+
+alter table public.pengguna
+  add column if not exists gelar_depan text not null default '';
+
+alter table public.pengguna
+  add column if not exists gelar_belakang text not null default '';
+
+alter table public.pengguna
+  add column if not exists nip text not null default '';
+
+alter table public.pengguna
+  add column if not exists no_hp text not null default '';
+
+alter table public.pengguna
+  add column if not exists alamat text not null default '';
+
+alter table public.pengguna
+  add column if not exists avatar_url text not null default '';
+
+create index if not exists idx_pengguna_nip
+  on public.pengguna(nip)
+  where nip <> '';
+
+create or replace function private.protect_pengguna_privileged_columns()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if current_user = 'authenticated' and not private.has_any_role(array['admin']) then
+    new.role := old.role;
+    new.roles := old.roles;
+    new.is_active := old.is_active;
+    new.guru_id := old.guru_id;
+    new.kelas_binaan := old.kelas_binaan;
+    new.mapel_ampu := old.mapel_ampu;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_pengguna_protect_privileged on public.pengguna;
+create trigger trg_pengguna_protect_privileged
+  before update on public.pengguna
+  for each row execute function private.protect_pengguna_privileged_columns();
+
+drop policy if exists "pengguna_update_self" on public.pengguna;
+create policy "pengguna_update_self"
+  on public.pengguna for update
+  to authenticated
+  using (id = (select auth.uid()))
+  with check (id = (select auth.uid()));
+
+drop policy if exists "madrasah_assets_avatar_self_insert" on storage.objects;
+create policy "madrasah_assets_avatar_self_insert"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'madrasah-assets'
+    and (storage.foldername(name))[1] = 'avatars'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
+  );
+
+drop policy if exists "madrasah_assets_avatar_self_update" on storage.objects;
+create policy "madrasah_assets_avatar_self_update"
+  on storage.objects for update
+  to authenticated
+  using (
+    bucket_id = 'madrasah-assets'
+    and (storage.foldername(name))[1] = 'avatars'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'madrasah-assets'
+    and (storage.foldername(name))[1] = 'avatars'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
+  );
+
+drop policy if exists "madrasah_assets_avatar_self_delete" on storage.objects;
+create policy "madrasah_assets_avatar_self_delete"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'madrasah-assets'
+    and (storage.foldername(name))[1] = 'avatars'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
+  );
+
+update public.pengguna
+set
+  nama = 'Ahmad Fauzan, S.Kom.',
+  gelar_depan = '',
+  gelar_belakang = 'S.Kom.',
+  nip = case when nip = '' then '198805142014031002' else nip end,
+  no_hp = case when no_hp = '' then '081228451001' else no_hp end,
+  alamat = case when alamat = '' then 'Jl. Raya Tengaran No. 18, Kec. Tengaran, Kab. Semarang' else alamat end
+where lower(trim(nama)) = 'administrator tu'
+  and role = 'admin';
+

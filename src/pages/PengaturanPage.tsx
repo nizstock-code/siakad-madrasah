@@ -328,7 +328,7 @@ export function PengaturanPage() {
                 disabled={!editable}
                 value={form.nama_kepala}
                 onChange={(e) => setForm({ ...form, nama_kepala: e.target.value })}
-                placeholder="Nurhadi Susilo, M.Pd."
+                placeholder="Dr. H. Muhammad Ridwan, M.Pd.I."
                 className="glass-input w-full px-4 py-2.5 rounded-2xl text-sm disabled:opacity-70"
               />
             </div>

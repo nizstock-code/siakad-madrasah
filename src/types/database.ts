@@ -70,6 +70,12 @@ export interface Pengguna {
   username: string | null;
   email: string;
   nama: string;
+  gelar_depan?: string;
+  gelar_belakang?: string;
+  nip?: string;
+  no_hp?: string;
+  alamat?: string;
+  avatar_url?: string;
   role: RoleKey; // Primary role (kept in sync with roles[])
   roles: RoleKey[]; // Multi-role array (e.g. ['guru', 'waka_kurikulum'])
   guru_id: number | null; // Optional FK to public.guru(id)

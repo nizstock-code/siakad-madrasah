@@ -28,9 +28,10 @@ import {
   ROLE_META,
   type MenuDef,
 } from '../../lib/constants';
+import { getProfileDisplayName } from '../../lib/profileHelpers';
 import type { MenuKey, RoleKey } from '../../types/database';
-import { ThemeSwitcher } from '../ui/ThemeSwitcher';
 import { MadrasahLogo } from '../ui/MadrasahLogo';
+import { UserAvatar } from '../ui/UserAvatar';
 
 const ICON_MAP: Record<MenuDef['icon'], LucideIcon> = {
   'layout-dashboard': LayoutDashboard,
@@ -71,10 +72,18 @@ interface SidebarProps {
   open: boolean;
   onClose: () => void;
   onNavigate: (page: MenuKey) => void;
+  onOpenProfile: () => void;
   onLogout: () => void;
 }
 
-export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: SidebarProps) {
+export function Sidebar({
+  activePage,
+  open,
+  onClose,
+  onNavigate,
+  onOpenProfile,
+  onLogout,
+}: SidebarProps) {
   const {
     profile,
     effectiveRole,
@@ -91,9 +100,8 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
 
   const meta = ROLE_META[effectiveRole];
   const allowedMenus = new Set(getCombinedMenus(effectiveRoles));
-  const initial = (profile.nama || 'U').charAt(0).toUpperCase();
   const absStats = getAbsensiStats(scopedSiswa);
-  const greetingName = (profile.nama || 'Pengguna').trim();
+  const displayName = getProfileDisplayName(profile);
   const roleLabelSummary =
     effectiveRoles.length > 1
       ? `${meta.label} +${effectiveRoles.length - 1}`
@@ -114,7 +122,7 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
           className="lg:hidden absolute top-3.5 right-3.5 p-1.5 rounded-full bg-white/25 hover:bg-white/40 cursor-pointer"
           style={{ color: 'var(--sidebar-text)' }}
         >
-          <X className="w-4 h-4" />
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
 
         {/* Brand Header */}
@@ -142,24 +150,26 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
           </div>
         </div>
 
-        {/* Mini Profile Card */}
-        <div
-          className="flex items-center gap-3 p-2.5 rounded-2xl border"
+        {/* Mini Profile Card (klik untuk Ubah Profil, sinkron foto & nama saat ganti role) */}
+        <button
+          type="button"
+          onClick={onOpenProfile}
+          title="Klik untuk membuka Ubah Profil"
+          className="w-full flex items-center gap-3 p-2.5 rounded-2xl border text-left hover:brightness-105 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           style={{
             background: 'rgba(255,255,255,0.16)',
             borderColor: 'rgba(255,255,255,0.28)',
           }}
         >
           <div className="relative shrink-0">
-            <div
-              className="w-10 h-10 rounded-full font-extrabold text-sm flex items-center justify-center shadow-md"
-              style={{
-                background: 'linear-gradient(135deg, #a78bfa 0%, #22d3ee 100%)',
-                color: '#ffffff',
-              }}
-            >
-              {initial}
-            </div>
+            <UserAvatar
+              src={profile.avatar_url}
+              name={displayName}
+              role={effectiveRole}
+              sizePx={40}
+              sizeClass="w-10 h-10"
+              textClass="text-xs"
+            />
             <span
               className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
                 isConfigured ? 'bg-[#10B981]' : isDemoMode ? 'bg-[#06B6D4]' : 'bg-[#F59E0B]'
@@ -177,8 +187,9 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
             <div
               className="text-[12.5px] font-extrabold truncate leading-tight"
               style={{ color: 'var(--sidebar-text)' }}
+              title={displayName}
             >
-              Halo, {greetingName}
+              {displayName}
             </div>
             <div
               className="text-[10.5px] font-semibold truncate mt-0.5"
@@ -188,7 +199,7 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
               {roleLabelSummary} • TA {data.pengaturan.tahun_ajaran}
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Navigasi Berjenjang (MAIN, AKADEMIK, KESISWAAN, LAPORAN) */}
         <nav className="space-y-3.5" aria-label="Menu utama">
@@ -228,11 +239,11 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
                       onClick={() => onNavigate(key)}
                       className={`nav-btn ${
                         isActive ? 'active' : ''
-                      } w-full flex items-center justify-between px-3 py-2 rounded-2xl text-[12.5px] font-semibold transition-all text-left cursor-pointer`}
+                      } w-full flex items-center justify-between px-3 py-2 rounded-2xl text-[12.5px] font-semibold transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
                         <span
-                          className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition"
+                          className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition-colors"
                           style={{
                             background: isActive
                               ? `${ICON_ACCENTS[key]}22`
@@ -240,7 +251,7 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
                             color: isActive ? ICON_ACCENTS[key] : 'currentColor',
                           }}
                         >
-                          <Icon className="w-[15px] h-[15px]" />
+                          <Icon className="w-[15px] h-[15px]" aria-hidden="true" />
                         </span>
                         <span className="truncate">{label}</span>
                       </span>
@@ -258,13 +269,11 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
         </nav>
       </div>
 
-      {/* Bawah: Theme Switcher, Switch Peran Cepat (Admin), Sinkron & Logout */}
+      {/* Bawah: Switch Peran Cepat (Admin), Sinkron & Logout */}
       <div className="mt-4 pt-3.5 border-t border-white/20 space-y-2">
-        <ThemeSwitcher variant="sidebar" />
-
         {canSwitchRolePreview ? (
           <div
-            className="rounded-2xl px-3 py-2 border flex items-center gap-2"
+            className="rounded-2xl px-3 py-2 border flex items-center gap-2 focus-within:ring-2 focus-within:ring-white/60"
             style={{
               background: 'rgba(255,255,255,0.14)',
               borderColor: isPreviewingRole ? '#F59E0B' : 'rgba(255,255,255,0.24)',
@@ -273,6 +282,7 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
             <ArrowLeftRight
               className="w-3.5 h-3.5 shrink-0"
               style={{ color: isPreviewingRole ? '#F59E0B' : 'var(--sidebar-muted)' }}
+              aria-hidden="true"
             />
             <label htmlFor="role-preview-select" className="sr-only">
               Ganti Role Pratinjau
@@ -283,7 +293,7 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
               onChange={(e) => setViewRole(e.target.value as RoleKey)}
               className="w-full bg-transparent text-[11.5px] font-bold outline-none cursor-pointer"
               style={{ color: 'var(--sidebar-text)' }}
-              title="Pratinjau tampilan peran (izin server tetap dibatasi RLS)"
+              title="Pratinjau tampilan & profil peran (izin server tetap dibatasi RLS)"
             >
               {(Object.keys(ROLE_META) as RoleKey[]).map((rk) => (
                 <option key={rk} value={rk} className="text-slate-900 bg-white">
@@ -310,18 +320,18 @@ export function Sidebar({ activePage, open, onClose, onNavigate, onLogout }: Sid
             type="button"
             onClick={() => void refreshAll()}
             disabled={isFetching}
-            className="py-2 px-2.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-[11px] font-bold flex items-center justify-center gap-1.5 transition disabled:opacity-60 cursor-pointer"
+            className="py-2 px-2.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             style={{ color: 'var(--sidebar-text)' }}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>Sinkron</span>
           </button>
           <button
             type="button"
             onClick={onLogout}
-            className="py-2 px-2.5 rounded-2xl bg-gradient-to-r from-[#F43F5E] to-[#FB7185] hover:brightness-105 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer"
+            className="py-2 px-2.5 rounded-2xl bg-gradient-to-r from-[#F43F5E] to-[#FB7185] hover:brightness-105 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Keluar</span>
           </button>
         </div>

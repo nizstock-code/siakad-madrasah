@@ -123,16 +123,17 @@ function nextId(rows: Array<{ id?: number | string }>): number {
 }
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { profile, authUser, effectiveRoles, isDemoMode, refreshProfile } = useAuth();
+  const { profile, realProfile, authUser, effectiveRoles, isDemoMode, refreshProfile } = useAuth();
   const { showToast } = useToast();
   const [data, setData] = useState<AcademicDataState>(INITIAL_DATA);
   const [isFetching, setIsFetching] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
 
   const todayISO = useMemo(() => getTodayISO(), []);
+  const activeAuthId = realProfile?.id ?? null;
 
   const refreshAll = useCallback(async () => {
-    if (!profile) return;
+    if (!activeAuthId) return;
 
     if (isDemoMode) {
       setData(loadDemoData());
@@ -213,16 +214,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsFetching(false);
     }
-  }, [profile, isDemoMode, showToast]);
+  }, [activeAuthId, isDemoMode, showToast]);
 
   useEffect(() => {
-    if (profile) {
+    if (activeAuthId) {
       void refreshAll();
     } else {
       setData(INITIAL_DATA);
       setLastError(null);
     }
-  }, [profile, refreshAll]);
+  }, [activeAuthId, refreshAll]);
 
   const mutateDemo = useCallback(
     (updater: (prev: AcademicDataState) => AcademicDataState) => {

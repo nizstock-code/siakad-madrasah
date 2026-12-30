@@ -68,9 +68,9 @@ export function ThemeSwitcher({ variant = 'header' }: ThemeSwitcherProps) {
           aria-haspopup="menu"
           aria-label="Ganti Tampilan"
           title={`Tema: ${themeMeta.name}`}
-          className="glass-pill h-10 px-3 rounded-full text-xs font-bold flex items-center gap-2 hover:brightness-105 transition cursor-pointer shrink-0"
+          className="glass-pill h-10 px-3 rounded-full text-xs font-bold flex items-center gap-2 hover:brightness-105 transition cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
         >
-          <Palette className="w-4 h-4" style={{ color: 'var(--brand)' }} />
+          <Palette className="w-4 h-4" style={{ color: 'var(--brand)' }} aria-hidden="true" />
           <span className="hidden xl:inline">Ganti Tampilan</span>
         </button>
       )}

@@ -124,3 +124,25 @@ export const penggunaUpdateSchema = z.object({
   mapel_ampu: z.string().trim().max(80),
   is_active: z.boolean(),
 });
+
+export const profileSelfUpdateSchema = z
+  .object({
+    gelar_depan: z.string().trim().max(30, 'Gelar depan maksimal 30 karakter'),
+    nama_inti: z.string().trim().min(2, 'Nama lengkap minimal 2 karakter').max(100),
+    gelar_belakang: z.string().trim().max(45, 'Gelar belakang maksimal 45 karakter'),
+    nip: z.string().trim().max(35, 'NIP/NUPTK maksimal 35 karakter'),
+    email: z.string().trim().email('Format email tidak valid').max(160),
+    no_hp: z.string().trim().max(25, 'No. HP/WhatsApp maksimal 25 karakter'),
+    alamat: z.string().trim().max(300, 'Alamat maksimal 300 karakter'),
+    avatar_url: z.string().trim().max(500000).optional().or(z.literal('')),
+    password: z
+      .string()
+      .refine((v) => v === '' || v.length >= 6, 'Kata sandi baru minimal 6 karakter')
+      .optional(),
+    confirm_password: z.string().optional(),
+  })
+  .refine((data) => !data.password || data.password === data.confirm_password, {
+    message: 'Konfirmasi kata sandi tidak cocok dengan kata sandi baru',
+    path: ['confirm_password'],
+  });
+
