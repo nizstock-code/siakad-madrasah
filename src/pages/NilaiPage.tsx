@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  ArrowLeft,
+  BookOpen,
   CheckCircle2,
   Download,
   Edit3,
+  Eye,
   FileSpreadsheet,
   FileText,
   Plus,
@@ -13,13 +16,17 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useData, type UpsertNilaiBatchRow } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
-import { MAPEL_LIST } from '../lib/constants';
 import {
   calcNilaiRdm,
   getPredikatBadgeClass,
 } from '../lib/format';
 import { downloadRdmExcel, type RdmLmColumn } from '../lib/rdmExport';
-import { getJadwalForTeacher } from '../lib/scheduleUtils';
+import {
+  estimateJpFromJam,
+  getJadwalForTeacher,
+  getMapelRumpun,
+  RUMPUN_META,
+} from '../lib/scheduleUtils';
 import type { Nilai, NilaiLingkupMateri, Semester } from '../types/database';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -30,6 +37,16 @@ interface DraftStudentScore {
   lm: Record<string, string>;
   sas: string;
   catatan_wali: string;
+}
+
+interface TeachingPairCard {
+  key: string;
+  mapel: string;
+  kelasId: number;
+  kelasNama: string;
+  guruNama: string;
+  totalJp: number;
+  slotCount: number;
 }
 
 const DEFAULT_LM_COLUMNS: RdmLmColumn[] = [
@@ -43,6 +60,20 @@ function parseScoreInput(raw: string): number | null {
   const num = Number(trimmed.replace(',', '.'));
   if (Number.isNaN(num)) return null;
   return Math.max(0, Math.min(100, Math.round(num * 100) / 100));
+}
+
+function hasActualGradeRecord(record: Nilai | undefined): boolean {
+  if (!record) return false;
+  const hasLm =
+    Array.isArray(record.nilai_lm) &&
+    record.nilai_lm.some((item) => typeof item?.nilai === 'number');
+  const hasSas = typeof record.nilai_sas === 'number';
+  const hasLegacyOrFinal =
+    Number(record.nilai_akhir ?? 0) > 0 ||
+    Number(record.tugas ?? 0) > 0 ||
+    Number(record.uts ?? 0) > 0 ||
+    Number(record.uas ?? 0) > 0;
+  return hasLm || hasSas || hasLegacyOrFinal;
 }
 
 function getNormalizedLmList(record: Nilai | undefined): NilaiLingkupMateri[] {
@@ -72,23 +103,128 @@ function getNormalizedSas(record: Nilai | undefined): number | null {
 }
 
 export function NilaiPage() {
-  const { profile, canEdit, hasRole } = useAuth();
-  const {
-    data,
-    waliKelasId,
-    upsertNilaiBatch,
-  } = useData();
+  const { profile, effectiveRole, canEdit, hasRole } = useAuth();
+  const { data, upsertNilaiBatch } = useData();
   const { showToast } = useToast();
 
   const editable = canEdit('nilai');
-  const isFullViewer =
-    hasRole('admin') || hasRole('kepsek') || hasRole('waka_kurikulum');
+  // Hanya Admin, Waka Kurikulum, dan Kepala Madrasah (monitoring) yang dapat melihat seluruh mapel/kelas
+  const canViewAllMadrasah =
+    hasRole('admin') || hasRole('waka_kurikulum') || hasRole('kepsek');
   const showCatatanField =
     hasRole('admin') || hasRole('wali_kelas') || hasRole('waka_kurikulum');
 
   const [semester, setSemester] = useState<Semester>(data.pengaturan.semester_aktif);
+
+  // Jadwal yang benar-benar diampu oleh guru aktif
+  const myJadwal = useMemo(
+    () => getJadwalForTeacher(data.jadwal, profile, data.guru),
+    [data.jadwal, profile, data.guru]
+  );
+
+  // Untuk Waka Kurikulum yang juga mengajar, sediakan filter cepat "Ampuan Saya" vs "Seluruh Madrasah"
+  const [scopeMode, setScopeMode] = useState<'saya' | 'semua'>(() =>
+    canViewAllMadrasah && myJadwal.length === 0 ? 'semua' : 'saya'
+  );
+
+  useEffect(() => {
+    if (!canViewAllMadrasah) {
+      setScopeMode('saya');
+    } else if (myJadwal.length === 0) {
+      setScopeMode('semua');
+    }
+  }, [canViewAllMadrasah, myJadwal.length]);
+
+  // Jangan langsung menampilkan daftar siswa saat halaman baru dibuka / berganti akun
+  const [isGradingOpen, setIsGradingOpen] = useState(false);
   const [selectedMapel, setSelectedMapel] = useState<string>('');
   const [selectedKelasId, setSelectedKelasId] = useState<number | null>(null);
+  const [filterCardMapel, setFilterCardMapel] = useState<string>('');
+
+  useEffect(() => {
+    setIsGradingOpen(false);
+    setFilterCardMapel('');
+  }, [profile?.id, effectiveRole]);
+
+  const kelasMap = useMemo(() => {
+    const m = new Map<number, string>();
+    data.kelas.forEach((k) => m.set(k.id, k.nama_kelas));
+    return m;
+  }, [data.kelas]);
+
+  // Daftar pasangan (Mapel, Kelas) yang valid sesuai jadwal
+  const teachingPairs = useMemo<TeachingPairCard[]>(() => {
+    const sourceJadwal =
+      canViewAllMadrasah && scopeMode === 'semua' ? data.jadwal : myJadwal;
+
+    const pairMap = new Map<string, TeachingPairCard>();
+    sourceJadwal.forEach((j) => {
+      const mapelClean = j.mapel.trim();
+      if (!mapelClean) return;
+      const key = `${mapelClean.toLowerCase()}::${j.kelas_id}`;
+      const existing = pairMap.get(key);
+      const jp = estimateJpFromJam(j.jam);
+      if (existing) {
+        existing.totalJp += jp;
+        existing.slotCount += 1;
+      } else {
+        pairMap.set(key, {
+          key,
+          mapel: mapelClean,
+          kelasId: j.kelas_id,
+          kelasNama: kelasMap.get(j.kelas_id) ?? `Kelas #${j.kelas_id}`,
+          guruNama: j.guru_nama,
+          totalJp: jp,
+          slotCount: 1,
+        });
+      }
+    });
+
+    return Array.from(pairMap.values()).sort((a, b) => {
+      const byMapel = a.mapel.localeCompare(b.mapel, 'id');
+      if (byMapel !== 0) return byMapel;
+      return a.kelasNama.localeCompare(b.kelasNama, 'id', { numeric: true });
+    });
+  }, [canViewAllMadrasah, scopeMode, data.jadwal, myJadwal, kelasMap]);
+
+  const distinctMapels = useMemo(
+    () => Array.from(new Set(teachingPairs.map((p) => p.mapel))),
+    [teachingPairs]
+  );
+
+  const visibleCards = useMemo(() => {
+    if (!filterCardMapel) return teachingPairs;
+    return teachingPairs.filter(
+      (p) => p.mapel.toLowerCase() === filterCardMapel.toLowerCase()
+    );
+  }, [teachingPairs, filterCardMapel]);
+
+  const activePair = useMemo(() => {
+    if (!selectedMapel || selectedKelasId === null) return null;
+    return (
+      teachingPairs.find(
+        (p) =>
+          p.mapel.toLowerCase() === selectedMapel.toLowerCase() &&
+          p.kelasId === selectedKelasId
+      ) ?? null
+    );
+  }, [teachingPairs, selectedMapel, selectedKelasId]);
+
+  const activeMapel = activePair?.mapel ?? '';
+  const activeKelasId = activePair?.kelasId ?? null;
+  const activeKelas = useMemo(
+    () => data.kelas.find((k) => k.id === activeKelasId) ?? null,
+    [data.kelas, activeKelasId]
+  );
+
+  // Kelas lain yang diampu pada mapel yang sama (untuk berpindah kelas cepat saat form nilai sudah dibuka)
+  const siblingClassesForActiveMapel = useMemo(
+    () =>
+      teachingPairs.filter(
+        (p) => p.mapel.toLowerCase() === activeMapel.toLowerCase()
+      ),
+    [teachingPairs, activeMapel]
+  );
 
   const [lmColumns, setLmColumns] = useState<RdmLmColumn[]>(DEFAULT_LM_COLUMNS);
   const [drafts, setDrafts] = useState<Record<number, DraftStudentScore>>({});
@@ -99,103 +235,19 @@ export function NilaiPage() {
   const [lmModalOpen, setLmModalOpen] = useState(false);
   const [editingLm, setEditingLm] = useState<RdmLmColumn | null>(null);
   const [lmNameInput, setLmNameInput] = useState('');
-
-  // Confirm hapus kolom LM
   const [deletingLm, setDeletingLm] = useState<RdmLmColumn | null>(null);
-
-  // Pratinjau Rapor
   const [raporSiswaId, setRaporSiswaId] = useState<number | null>(null);
 
-  // Jadwal yang diampu akun aktif (untuk menentukan tab Mapel -> Kelas)
-  const myJadwal = useMemo(
-    () => getJadwalForTeacher(data.jadwal, profile, data.guru),
-    [data.jadwal, profile, data.guru]
-  );
-
-  // Daftar mapel yang tersedia
-  const availableMapels = useMemo(() => {
-    const mapelSet = new Set<string>();
-    if (isFullViewer) {
-      data.jadwal.forEach((j) => {
-        if (j.mapel.trim()) mapelSet.add(j.mapel.trim());
-      });
-      MAPEL_LIST.forEach((m) => mapelSet.add(m));
-      return Array.from(mapelSet);
-    }
-
-    myJadwal.forEach((j) => {
-      if (j.mapel.trim()) mapelSet.add(j.mapel.trim());
-    });
-    (profile?.mapel_ampu || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .forEach((m) => mapelSet.add(m));
-
-    if (waliKelasId !== null) {
-      data.jadwal
-        .filter((j) => j.kelas_id === waliKelasId)
-        .forEach((j) => {
-          if (j.mapel.trim()) mapelSet.add(j.mapel.trim());
-        });
-    }
-
-    if (mapelSet.size === 0) {
-      return [...MAPEL_LIST];
-    }
-    return Array.from(mapelSet);
-  }, [isFullViewer, data.jadwal, myJadwal, profile?.mapel_ampu, waliKelasId]);
-
-  const activeMapel = useMemo(() => {
-    if (selectedMapel && availableMapels.includes(selectedMapel)) return selectedMapel;
-    return availableMapels[0] ?? '';
-  }, [selectedMapel, availableMapels]);
-
-  // Daftar kelas untuk mapel terpilih
-  const availableKelas = useMemo(() => {
-    if (isFullViewer) {
-      return [...data.kelas].sort((a, b) => a.id - b.id);
-    }
-    const kelasIdSet = new Set<number>();
-    myJadwal
-      .filter((j) => j.mapel.toLowerCase().trim() === activeMapel.toLowerCase().trim())
-      .forEach((j) => kelasIdSet.add(j.kelas_id));
-
-    if (waliKelasId !== null) {
-      kelasIdSet.add(waliKelasId);
-    }
-
-    if (kelasIdSet.size === 0 && myJadwal.length > 0) {
-      myJadwal.forEach((j) => kelasIdSet.add(j.kelas_id));
-    }
-
-    const filtered = data.kelas.filter((k) => kelasIdSet.has(k.id));
-    return (filtered.length > 0 ? filtered : data.kelas).sort((a, b) => a.id - b.id);
-  }, [isFullViewer, data.kelas, myJadwal, activeMapel, waliKelasId]);
-
-  const activeKelasId = useMemo(() => {
-    if (selectedKelasId !== null && availableKelas.some((k) => k.id === selectedKelasId)) {
-      return selectedKelasId;
-    }
-    return availableKelas[0]?.id ?? null;
-  }, [selectedKelasId, availableKelas]);
-
-  const activeKelas = useMemo(
-    () => data.kelas.find((k) => k.id === activeKelasId) ?? null,
-    [data.kelas, activeKelasId]
-  );
-
-  // Semua siswa aktif di kelas yang sedang dipilih (otomatis tampil langsung!)
   const studentsInClass = useMemo(() => {
-    if (activeKelasId === null) return [];
+    if (!isGradingOpen || activeKelasId === null) return [];
     return data.siswa
       .filter((s) => s.kelas_id === activeKelasId && s.status === 'Aktif')
       .sort((a, b) => a.nama.localeCompare(b.nama));
-  }, [data.siswa, activeKelasId]);
+  }, [isGradingOpen, data.siswa, activeKelasId]);
 
-  // Peta nilai tersimpan untuk (activeMapel, semester)
   const savedNilaiBySiswa = useMemo(() => {
     const map = new Map<number, Nilai>();
+    if (!activeMapel) return map;
     data.nilai.forEach((n) => {
       if (
         n.mapel.toLowerCase().trim() === activeMapel.toLowerCase().trim() &&
@@ -207,8 +259,8 @@ export function NilaiPage() {
     return map;
   }, [data.nilai, activeMapel, semester]);
 
-  // Inisialisasi kolom LM & draft nilai tiap kali Mapel / Kelas / Semester / data.nilai berubah
   useEffect(() => {
+    if (!isGradingOpen || !activePair) return;
     const colMap = new Map<string, RdmLmColumn>();
     studentsInClass.forEach((s) => {
       const rec = savedNilaiBySiswa.get(s.id);
@@ -252,19 +304,10 @@ export function NilaiPage() {
     setLmColumns(nextCols);
     setDrafts(nextDrafts);
     setDirty(false);
-  }, [activeMapel, activeKelasId, semester, studentsInClass, savedNilaiBySiswa]);
+  }, [isGradingOpen, activePair, semester, studentsInClass, savedNilaiBySiswa]);
 
-  // Guru pengampu mapel + kelas aktif untuk header Excel RDM
-  const activeGuruNama = useMemo(() => {
-    const matched = data.jadwal.find(
-      (j) =>
-        j.kelas_id === activeKelasId &&
-        j.mapel.toLowerCase().trim() === activeMapel.toLowerCase().trim()
-    );
-    return matched?.guru_nama || profile?.nama || '-';
-  }, [data.jadwal, activeKelasId, activeMapel, profile?.nama]);
+  const activeGuruNama = activePair?.guruNama || profile?.nama || '-';
 
-  // Kalkulasi real-time tiap siswa
   const computedRows = useMemo(() => {
     return studentsInClass.map((siswa) => {
       const draft = drafts[siswa.id] ?? { lm: {}, sas: '', catatan_wali: '' };
@@ -276,7 +319,8 @@ export function NilaiPage() {
       }));
       const sas = parseScoreInput(draft.sas);
       const calc = calcNilaiRdm(lmItems, sas);
-      const saved = savedNilaiBySiswa.has(siswa.id);
+      const savedRec = savedNilaiBySiswa.get(siswa.id);
+      const saved = hasActualGradeRecord(savedRec);
       return {
         siswa,
         draft,
@@ -300,6 +344,43 @@ export function NilaiPage() {
     const savedCount = computedRows.filter((r) => r.saved).length;
     return { avg, tuntas, scoredCount: scored.length, savedCount };
   }, [computedRows]);
+
+  // Statistik ringkas untuk tiap kartu pilihan Mapel & Kelas
+  const cardProgressMap = useMemo(() => {
+    const map = new Map<string, { studentCount: number; gradedCount: number; avg: string }>();
+    teachingPairs.forEach((pair) => {
+      const classSiswa = data.siswa.filter(
+        (s) => s.kelas_id === pair.kelasId && s.status === 'Aktif'
+      );
+      const siswaIds = new Set(classSiswa.map((s) => s.id));
+      const gradedRows = data.nilai.filter(
+        (n) =>
+          siswaIds.has(n.siswa_id) &&
+          n.semester === semester &&
+          n.mapel.toLowerCase().trim() === pair.mapel.toLowerCase().trim() &&
+          hasActualGradeRecord(n)
+      );
+      const avg =
+        gradedRows.length > 0
+          ? (
+              gradedRows.reduce((acc, r) => acc + Number(r.nilai_akhir ?? 0), 0) /
+              gradedRows.length
+            ).toFixed(1)
+          : '—';
+      map.set(pair.key, {
+        studentCount: classSiswa.length,
+        gradedCount: gradedRows.length,
+        avg,
+      });
+    });
+    return map;
+  }, [teachingPairs, data.siswa, data.nilai, semester]);
+
+  const handleOpenPair = (pair: TeachingPairCard) => {
+    setSelectedMapel(pair.mapel);
+    setSelectedKelasId(pair.kelasId);
+    setIsGradingOpen(true);
+  };
 
   const handleUpdateLmScore = (siswaId: number, colId: string, value: string) => {
     setDrafts((prev) => {
@@ -420,7 +501,6 @@ export function NilaiPage() {
 
     const payload: UpsertNilaiBatchRow[] = [];
     for (const row of computedRows) {
-      // Lewati siswa yang benar-benar belum ada input sama sekali & belum pernah disimpan
       if (!row.calc.hasScore && !row.saved && !row.draft.catatan_wali.trim()) {
         continue;
       }
@@ -493,20 +573,55 @@ export function NilaiPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {/* Header Halaman */}
-      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-extrabold" style={{ color: 'var(--ink)' }}>
+          <h1 className="text-xl sm:text-2xl font-extrabold" style={{ color: 'var(--ink)' }}>
             Input Nilai RDM
           </h1>
-          <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-            Format Kurikulum Merdeka (Sumatif Lingkup Materi + SAS/PAS). Nilai Akhir &amp; predikat
-            dihitung otomatis real-time dari rata-rata LM dan SAS.
+          <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+            {isGradingOpen && activePair
+              ? `${activePair.mapel} • Kelas ${activePair.kelasNama} (${activePair.totalJp} JP/pekan) — Semester ${semester}.`
+              : 'Pilih kartu Mata Pelajaran & Kelas yang Anda ampu, lalu klik tombol "Isi Nilai" untuk membuka tabel penilaian RDM.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Toggle Ampuan Saya vs Seluruh Madrasah khusus Waka Kurikulum / Admin yang mengajar */}
+          {canViewAllMadrasah && myJadwal.length > 0 && (
+            <div className="glass-pill p-1 rounded-full inline-flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setScopeMode('saya');
+                  setIsGradingOpen(false);
+                  setFilterCardMapel('');
+                }}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  scopeMode === 'saya' ? 'btn-brand' : ''
+                }`}
+                style={scopeMode === 'saya' ? undefined : { color: 'var(--ink-muted)' }}
+              >
+                Mapel Saya
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setScopeMode('semua');
+                  setIsGradingOpen(false);
+                  setFilterCardMapel('');
+                }}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  scopeMode === 'semua' ? 'btn-brand' : ''
+                }`}
+                style={scopeMode === 'semua' ? undefined : { color: 'var(--ink-muted)' }}
+              >
+                Seluruh Madrasah
+              </button>
+            </div>
+          )}
+
           {/* Switch Semester */}
           <div className="glass-pill p-1 rounded-full inline-flex items-center gap-0.5">
             {(['Ganjil', 'Genap'] as Semester[]).map((sem) => (
@@ -524,439 +639,557 @@ export function NilaiPage() {
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={handleExportRdm}
-            className="glass-pill px-4 py-2.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
-          >
-            <Download className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-            Ekspor Excel (Format RDM)
-          </button>
+          {isGradingOpen && activePair && (
+            <>
+              <button
+                type="button"
+                onClick={handleExportRdm}
+                className="glass-pill px-3.5 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-95 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                Ekspor Excel RDM
+              </button>
 
-          {editable && (
-            <button
-              type="button"
-              disabled={saving || studentsInClass.length === 0}
-              onClick={() => void handleSaveAll()}
-              className="btn-brand px-5 py-2.5 rounded-full text-xs font-bold inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2"
-            >
-              <Save className="w-4 h-4" aria-hidden="true" />
-              {saving ? 'Menyimpan…' : 'Simpan Semua Nilai'}
-            </button>
+              {editable && (
+                <button
+                  type="button"
+                  disabled={saving || studentsInClass.length === 0}
+                  onClick={() => void handleSaveAll()}
+                  className="btn-brand px-4 sm:px-5 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                  {saving ? 'Menyimpan…' : 'Simpan Semua Nilai'}
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
 
-      {/* Navigasi Cepat: Per Mapel -> Per Kelas */}
-      <div className="glass-card p-4 sm:p-5 space-y-4">
-        <div className="space-y-2">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
-            1. Pilih Mata Pelajaran
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {availableMapels.map((mapel) => {
-              const active = mapel === activeMapel;
-              return (
-                <button
-                  key={mapel}
-                  type="button"
-                  onClick={() => {
-                    setSelectedMapel(mapel);
-                    setSelectedKelasId(null);
-                  }}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
-                    active ? 'btn-brand' : 'glass-pill hover:brightness-95'
-                  }`}
-                >
-                  {mapel}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div
-          className="pt-3 border-t space-y-2"
-          style={{ borderColor: 'var(--row-divider)' }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[11px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
-              2. Pilih Kelas ({activeMapel || '-'})
+      {/* =====================================================================
+          TAHAP 1: PILIHAN KARTU MAPEL & KELAS YANG DIAMPU (TOMBOL "ISI NILAI")
+         ===================================================================== */}
+      {(!isGradingOpen || !activePair) && (
+        <section className="space-y-4">
+          {teachingPairs.length === 0 ? (
+            <div className="glass-card p-6">
+              <EmptyState
+                icon={BookOpen}
+                title="Belum ada jadwal mata pelajaran yang diampu"
+                description="Daftar mata pelajaran dan kelas pada Input Nilai RDM otomatis menyesuaikan jadwal mengajar resmi dari Waka Kurikulum."
+              />
             </div>
+          ) : (
+            <>
+              {/* Filter Pill Mapel jika mengampu > 1 mata pelajaran */}
+              {distinctMapels.length > 1 && (
+                <div className="glass-card p-3.5 sm:p-4 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-bold mr-1" style={{ color: 'var(--ink-muted)' }}>
+                    Filter Mapel ({distinctMapels.length}):
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setFilterCardMapel('')}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                      filterCardMapel === '' ? 'btn-brand' : 'glass-pill'
+                    }`}
+                  >
+                    Semua ({teachingPairs.length} Kelas)
+                  </button>
+                  {distinctMapels.map((m) => {
+                    const active = filterCardMapel.toLowerCase() === m.toLowerCase();
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setFilterCardMapel(m)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                          active ? 'btn-brand' : 'glass-pill'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Grid Kartu Mapel & Kelas */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {visibleCards.map((pair) => {
+                  const rumpun = RUMPUN_META[getMapelRumpun(pair.mapel)];
+                  const prog = cardProgressMap.get(pair.key) ?? {
+                    studentCount: 0,
+                    gradedCount: 0,
+                    avg: '—',
+                  };
+                  const pct =
+                    prog.studentCount > 0
+                      ? Math.round((prog.gradedCount / prog.studentCount) * 100)
+                      : 0;
+
+                  return (
+                    <div
+                      key={pair.key}
+                      className="glass-card p-4 sm:p-5 flex flex-col justify-between gap-3.5"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <span
+                            className="px-3 py-1 rounded-xl text-xs font-extrabold"
+                            style={{
+                              background: 'var(--brand-soft, rgba(5, 150, 105, 0.12))',
+                              color: 'var(--brand)',
+                            }}
+                          >
+                            Kelas {pair.kelasNama}
+                          </span>
+                          <span className="glass-pill px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums">
+                            {pair.totalJp} JP / pekan
+                          </span>
+                        </div>
+
+                        <div>
+                          <span
+                            className={`${rumpun.cardClass} inline-block px-2.5 py-0.5 rounded-lg text-[10.5px] font-extrabold mb-1`}
+                          >
+                            Rumpun {rumpun.label}
+                          </span>
+                          <h2 className="text-base font-extrabold leading-snug" style={{ color: 'var(--ink)' }}>
+                            {pair.mapel}
+                          </h2>
+                          {canViewAllMadrasah && scopeMode === 'semua' && (
+                            <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--ink-muted)' }}>
+                              Pengampu: {pair.guruNama}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex items-center justify-between text-[11px] font-semibold tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                            <span>
+                              Nilai Terisi: {prog.gradedCount}/{prog.studentCount} siswa
+                            </span>
+                            <span>Rata-rata NA: {prog.avg}</span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-black/10 overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all"
+                              style={{
+                                width: `${pct}%`,
+                                background: 'var(--brand)',
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleOpenPair(pair)}
+                        className="btn-brand w-full py-2.5 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                      >
+                        {editable ? (
+                          <>
+                            <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                            Isi Nilai
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                            Lihat Nilai
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      {/* =====================================================================
+          TAHAP 2: TABEL PENGISIAN NILAI RDM SISWA (SETELAH KLIK "ISI NILAI")
+         ===================================================================== */}
+      {isGradingOpen && activePair && (
+        <div className="glass-card p-3.5 sm:p-5 space-y-4">
+          {/* Bar Navigasi Kembali + Pindah Kelas Ampuan & Tambah LM */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsGradingOpen(false)}
+                className="glass-pill px-3.5 py-1.5 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer hover:brightness-95"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                Pilih Mapel &amp; Kelas Lain
+              </button>
+
+              {siblingClassesForActiveMapel.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1">
+                  {siblingClassesForActiveMapel.map((sib) => {
+                    const active = sib.kelasId === activeKelasId;
+                    return (
+                      <button
+                        key={sib.key}
+                        type="button"
+                        onClick={() => setSelectedKelasId(sib.kelasId)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                          active ? 'btn-brand' : 'glass-pill'
+                        }`}
+                      >
+                        {sib.kelasNama}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             {editable && (
               <button
                 type="button"
                 onClick={openAddLm}
-                className="px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 hover:brightness-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 hover:brightness-95 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Tambah Bab / LM
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {availableKelas.map((kelas) => {
-              const active = kelas.id === activeKelasId;
-              return (
-                <button
-                  key={kelas.id}
-                  type="button"
-                  onClick={() => setSelectedKelasId(kelas.id)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
-                    active ? 'btn-brand' : 'glass-pill hover:brightness-95'
-                  }`}
-                >
-                  {kelas.nama_kelas}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Ringkasan Live Kelas & Status Perubahan */}
-        <div
-          className="pt-3 border-t flex flex-wrap items-center justify-between gap-3 text-xs"
-          style={{ borderColor: 'var(--row-divider)' }}
-        >
-          <div className="flex flex-wrap items-center gap-2 font-bold">
-            <span className="glass-pill px-3 py-1 rounded-full inline-flex items-center gap-1.5 tabular-nums">
-              <Users className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} aria-hidden="true" />
-              {studentsInClass.length} Siswa ({activeKelas?.nama_kelas ?? '-'})
-            </span>
-            <span className="glass-pill px-3 py-1 rounded-full tabular-nums">
-              Rata-rata NA: <strong>{classStats.avg}</strong>
-            </span>
-            <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 tabular-nums">
-              Tuntas (≥70): {classStats.tuntas}/{classStats.scoredCount}
-            </span>
-            <span className="glass-pill px-3 py-1 rounded-full tabular-nums">
-              Tersimpan: {classStats.savedCount}/{studentsInClass.length}
-            </span>
-          </div>
-
-          <div aria-live="polite" className="font-bold">
-            {dirty ? (
-              <span className="px-3 py-1 rounded-full bg-amber-500/15 text-amber-700 border border-amber-500/30">
-                Ada perubahan belum disimpan
+          {/* Ringkasan Live Kelas & Status Perubahan */}
+          <div
+            className="pt-3 border-t flex flex-wrap items-center justify-between gap-2 text-xs"
+            style={{ borderColor: 'var(--row-divider)' }}
+          >
+            <div className="flex flex-wrap items-center gap-1.5 font-bold">
+              <span className="glass-pill px-2.5 py-1 rounded-full inline-flex items-center gap-1.5 tabular-nums">
+                <Users className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} aria-hidden="true" />
+                {studentsInClass.length} Siswa ({activeKelas?.nama_kelas ?? '-'})
               </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-emerald-700">
-                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                Tersinkron
+              <span className="glass-pill px-2.5 py-1 rounded-full tabular-nums">
+                Rata-rata NA: <strong>{classStats.avg}</strong>
               </span>
-            )}
-          </div>
-        </div>
-
-        {/* Kosong jika belum ada siswa di kelas */}
-        {studentsInClass.length === 0 ? (
-          <EmptyState
-            icon={FileSpreadsheet}
-            title="Belum ada siswa aktif di kelas ini"
-            description="Tambahkan data siswa pada kelas terkait untuk mulai mengisi nilai RDM."
-          />
-        ) : (
-          <>
-            {/* Kartu Inline Input Mobile (responsif & mudah diketik di HP) */}
-            <div className="md:hidden space-y-3">
-              {computedRows.map(({ siswa, draft, calc }, idx) => (
-                <div
-                  key={siswa.id}
-                  className="p-4 rounded-2xl border space-y-3"
-                  style={{
-                    background: 'var(--surface-subtle)',
-                    borderColor: 'var(--row-divider)',
-                  }}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="w-7 h-7 rounded-xl text-[11px] font-extrabold flex items-center justify-center shrink-0 tabular-nums"
-                        style={{ background: 'var(--surface-strong)', color: 'var(--ink-muted)' }}
-                      >
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-sm font-extrabold truncate" style={{ color: 'var(--ink)' }}>
-                          {siswa.nama}
-                        </div>
-                        <div className="text-[11px] font-mono tabular-nums" style={{ color: 'var(--ink-soft)' }}>
-                          NIS {siswa.nis}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${getPredikatBadgeClass(
-                          calc.predikat
-                        )}`}
-                      >
-                        {calc.hasScore ? `${calc.nilaiAkhir} (${calc.predikat})` : '—'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setRaporSiswaId(siswa.id)}
-                        aria-label={`Lihat rapor ${siswa.nama}`}
-                        className="p-1.5 rounded-lg bg-[#E6FAF2] text-[#059669] cursor-pointer"
-                      >
-                        <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    {lmColumns.map((col) => (
-                      <label key={col.id} className="space-y-1">
-                        <span className="block text-[10.5px] font-bold truncate" style={{ color: 'var(--ink-muted)' }}>
-                          {col.kode} • {col.nama}
-                        </span>
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min={0}
-                          max={100}
-                          step="1"
-                          disabled={!editable}
-                          value={draft.lm[col.id] ?? ''}
-                          onChange={(e) => handleUpdateLmScore(siswa.id, col.id, e.target.value)}
-                          placeholder="0–100…"
-                          className="glass-input w-full px-3 py-2 rounded-xl text-sm font-bold text-center tabular-nums disabled:opacity-65"
-                        />
-                      </label>
-                    ))}
-                    <label className="space-y-1">
-                      <span className="block text-[10.5px] font-bold" style={{ color: 'var(--brand)' }}>
-                        SAS / PAS
-                      </span>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        min={0}
-                        max={100}
-                        step="1"
-                        disabled={!editable}
-                        value={draft.sas}
-                        onChange={(e) => handleUpdateSas(siswa.id, e.target.value)}
-                        placeholder="0–100…"
-                        className="glass-input w-full px-3 py-2 rounded-xl text-sm font-bold text-center tabular-nums disabled:opacity-65"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[11px] font-semibold pt-2 border-t tabular-nums" style={{ borderColor: 'var(--row-divider)', color: 'var(--ink-muted)' }}>
-                    <span>Rata-rata LM: <strong>{calc.avgLm ?? '—'}</strong></span>
-                    <span>Nilai Akhir: <strong>{calc.hasScore ? calc.nilaiAkhir : '—'}</strong></span>
-                  </div>
-
-                  {showCatatanField && (
-                    <input
-                      type="text"
-                      aria-label={`Catatan wali untuk ${siswa.nama}`}
-                      disabled={!editable}
-                      value={draft.catatan_wali}
-                      onChange={(e) => handleUpdateCatatan(siswa.id, e.target.value)}
-                      placeholder="Catatan / deskripsi capaian…"
-                      className="glass-input w-full px-3 py-2 rounded-xl text-xs disabled:opacity-65"
-                    />
-                  )}
-                </div>
-              ))}
+              <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 tabular-nums">
+                Tuntas (≥70): {classStats.tuntas}/{classStats.scoredCount}
+              </span>
+              <span className="glass-pill px-2.5 py-1 rounded-full tabular-nums">
+                Tersimpan: {classStats.savedCount}/{studentsInClass.length}
+              </span>
             </div>
 
-            {/* Tabel Spreadsheet Inline Desktop */}
-            <div
-              className="hidden md:block overflow-x-auto rounded-2xl border"
-              style={{ borderColor: 'var(--row-divider)' }}
-            >
-              <table className="frosted-table w-full text-left border-collapse min-w-[820px]">
-                <thead>
-                  <tr
-                    className="text-[11px] uppercase tracking-wider"
-                    style={{ color: 'var(--ink-muted)' }}
+            <div aria-live="polite" className="font-bold">
+              {dirty ? (
+                <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 border border-amber-500/30">
+                  Belum disimpan
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-emerald-700">
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  Tersinkron
+                </span>
+              )}
+            </div>
+          </div>
+
+          {studentsInClass.length === 0 ? (
+            <EmptyState
+              icon={FileSpreadsheet}
+              title="Belum ada siswa aktif di kelas ini"
+              description="Tambahkan data siswa pada kelas terkait untuk mulai mengisi nilai RDM."
+            />
+          ) : (
+            <>
+              {/* Tampilan Mobile Kompak (< 768px) — 3 kolom skor padat tanpa scroll kanan */}
+              <div className="md:hidden space-y-2.5">
+                {computedRows.map(({ siswa, draft, calc }, idx) => (
+                  <div
+                    key={siswa.id}
+                    className="p-3 rounded-2xl border space-y-2"
+                    style={{
+                      background: 'var(--surface-subtle)',
+                      borderColor: 'var(--row-divider)',
+                    }}
                   >
-                    <th className="py-3 px-3 font-bold text-center w-11">No</th>
-                    <th
-                      className="py-3 px-3.5 font-bold sticky left-0 z-10 min-w-[200px] border-r"
-                      style={{ background: 'var(--table-head-bg)', borderColor: 'var(--row-divider)' }}
-                    >
-                      Nama Siswa / NIS
-                    </th>
-                    {lmColumns.map((col) => (
-                      <th key={col.id} className="py-2.5 px-2 font-bold text-center min-w-[116px]">
-                        <div className="flex flex-col items-center gap-0.5">
-                          <div className="inline-flex items-center gap-1">
-                            <span>{col.kode}</span>
-                            {editable && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => openRenameLm(col)}
-                                  aria-label={`Ubah nama ${col.kode}`}
-                                  title="Ubah nama bab/materi"
-                                  className="p-0.5 rounded hover:bg-black/10 cursor-pointer"
-                                >
-                                  <Edit3 className="w-3 h-3" aria-hidden="true" />
-                                </button>
-                                {lmColumns.length > 1 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => requestDeleteLm(col)}
-                                    aria-label={`Hapus ${col.kode}`}
-                                    title="Hapus kolom LM"
-                                    className="p-0.5 rounded text-rose-500 hover:bg-rose-500/15 cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3 h-3" aria-hidden="true" />
-                                  </button>
-                                )}
-                              </>
-                            )}
-                          </div>
-                          <span className="text-[10px] font-semibold normal-case truncate max-w-[106px]" style={{ color: 'var(--ink-soft)' }} title={col.nama}>
-                            {col.nama}
-                          </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold truncate" style={{ color: 'var(--ink)' }}>
+                          {idx + 1}. {siswa.nama}
                         </div>
-                      </th>
-                    ))}
-                    <th className="py-3 px-2.5 font-bold text-center min-w-[82px]">
-                      Rata² LM
-                    </th>
-                    <th className="py-3 px-2.5 font-bold text-center min-w-[96px]" style={{ color: 'var(--brand)' }}>
-                      SAS / PAS
-                    </th>
-                    <th className="py-3 px-2.5 font-bold text-center min-w-[86px]">
-                      Nilai Akhir
-                    </th>
-                    <th className="py-3 px-2 font-bold text-center w-20">Pred.</th>
-                    {showCatatanField && (
-                      <th className="py-3 px-3 font-bold min-w-[180px]">Catatan Wali</th>
-                    )}
-                    <th className="py-3 px-3 font-bold text-right w-20">Rapor</th>
-                  </tr>
-                </thead>
-                <tbody className="text-sm">
-                  {computedRows.map(({ siswa, draft, calc }, idx) => (
-                    <tr key={siswa.id}>
-                      <td
-                        className="py-2.5 px-3 text-center text-xs font-bold tabular-nums"
-                        style={{ color: 'var(--ink-muted)' }}
-                      >
-                        {idx + 1}
-                      </td>
-                      <td
-                        className="py-2.5 px-3.5 sticky left-0 z-10 border-r"
-                        style={{ background: 'var(--surface-strong)', borderColor: 'var(--row-divider)' }}
-                      >
-                        <div className="font-bold text-sm leading-tight truncate max-w-[220px]" style={{ color: 'var(--ink)' }}>
-                          {siswa.nama}
+                        <div className="text-[10.5px] font-mono tabular-nums" style={{ color: 'var(--ink-soft)' }}>
+                          NIS {siswa.nis} • Rata LM: {calc.avgLm ?? '—'}
                         </div>
-                        <div className="text-[11px] font-mono tabular-nums mt-0.5" style={{ color: 'var(--ink-soft)' }}>
-                          NIS {siswa.nis}
-                        </div>
-                      </td>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${getPredikatBadgeClass(
+                            calc.predikat
+                          )}`}
+                        >
+                          {calc.hasScore ? `${calc.nilaiAkhir} (${calc.predikat})` : '—'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setRaporSiswaId(siswa.id)}
+                          aria-label={`Lihat rapor ${siswa.nama}`}
+                          className="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-700 cursor-pointer"
+                        >
+                          <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5">
                       {lmColumns.map((col) => (
-                        <td key={col.id} className="py-2 px-2 text-center">
+                        <label key={col.id} className="space-y-0.5">
+                          <span className="block text-[10px] font-bold truncate" style={{ color: 'var(--ink-muted)' }}>
+                            {col.kode}
+                          </span>
                           <input
                             type="number"
                             inputMode="decimal"
                             min={0}
                             max={100}
                             step="1"
-                            aria-label={`${siswa.nama} ${col.kode} (${col.nama})`}
                             disabled={!editable}
                             value={draft.lm[col.id] ?? ''}
                             onChange={(e) => handleUpdateLmScore(siswa.id, col.id, e.target.value)}
-                            placeholder="—"
-                            className="glass-input w-20 px-2 py-1.5 rounded-xl text-sm font-bold text-center tabular-nums disabled:opacity-65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
+                            placeholder="0–100"
+                            className="glass-input w-full px-2 py-1.5 rounded-lg text-xs font-bold text-center tabular-nums disabled:opacity-65"
                           />
-                        </td>
+                        </label>
                       ))}
-                      <td className="py-2.5 px-2.5 text-center font-bold text-xs tabular-nums" style={{ color: 'var(--ink-muted)' }}>
-                        {calc.avgLm !== null ? calc.avgLm.toFixed(1) : '—'}
-                      </td>
-                      <td className="py-2 px-2 text-center">
+                      <label className="space-y-0.5">
+                        <span className="block text-[10px] font-extrabold" style={{ color: 'var(--brand)' }}>
+                          SAS / PAS
+                        </span>
                         <input
                           type="number"
                           inputMode="decimal"
                           min={0}
                           max={100}
                           step="1"
-                          aria-label={`${siswa.nama} SAS/PAS`}
                           disabled={!editable}
                           value={draft.sas}
                           onChange={(e) => handleUpdateSas(siswa.id, e.target.value)}
-                          placeholder="—"
-                          className="glass-input w-20 px-2 py-1.5 rounded-xl text-sm font-bold text-center tabular-nums disabled:opacity-65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
+                          placeholder="0–100"
+                          className="glass-input w-full px-2 py-1.5 rounded-lg text-xs font-bold text-center tabular-nums disabled:opacity-65"
                         />
-                      </td>
-                      <td className="py-2.5 px-2.5 text-center">
-                        <span
-                          className="inline-flex items-center justify-center min-w-[54px] px-2.5 py-1 rounded-xl text-xs font-extrabold tabular-nums"
-                          style={{
-                            background: 'rgba(124, 92, 240, 0.14)',
-                            color: 'var(--brand)',
-                          }}
-                        >
-                          {calc.hasScore ? calc.nilaiAkhir.toFixed(1) : '—'}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-2 text-center">
-                        <span
-                          className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-extrabold ${getPredikatBadgeClass(
-                            calc.predikat
-                          )}`}
-                        >
-                          {calc.predikat}
-                        </span>
-                      </td>
+                      </label>
+                    </div>
+
+                    {showCatatanField && (
+                      <input
+                        type="text"
+                        aria-label={`Catatan wali untuk ${siswa.nama}`}
+                        disabled={!editable}
+                        value={draft.catatan_wali}
+                        onChange={(e) => handleUpdateCatatan(siswa.id, e.target.value)}
+                        placeholder="Catatan capaian…"
+                        className="glass-input w-full px-2.5 py-1.5 rounded-lg text-[11px] disabled:opacity-65"
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Tabel Spreadsheet Inline Desktop (>= 768px) */}
+              <div
+                className="hidden md:block overflow-x-auto rounded-2xl border"
+                style={{ borderColor: 'var(--row-divider)' }}
+              >
+                <table className="frosted-table w-full text-left border-collapse">
+                  <thead>
+                    <tr
+                      className="text-[11px] uppercase tracking-wider"
+                      style={{ color: 'var(--ink-muted)' }}
+                    >
+                      <th className="py-3 px-3 font-bold text-center w-10">No</th>
+                      <th
+                        className="py-3 px-3.5 font-bold sticky left-0 z-10 min-w-[190px] border-r"
+                        style={{ background: 'var(--table-head-bg)', borderColor: 'var(--row-divider)' }}
+                      >
+                        Nama Siswa / NIS
+                      </th>
+                      {lmColumns.map((col) => (
+                        <th key={col.id} className="py-2.5 px-2 font-bold text-center min-w-[108px]">
+                          <div className="flex flex-col items-center gap-0.5">
+                            <div className="inline-flex items-center gap-1">
+                              <span>{col.kode}</span>
+                              {editable && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => openRenameLm(col)}
+                                    aria-label={`Ubah nama ${col.kode}`}
+                                    title="Ubah nama bab/materi"
+                                    className="p-0.5 rounded hover:bg-black/10 cursor-pointer"
+                                  >
+                                    <Edit3 className="w-3 h-3" aria-hidden="true" />
+                                  </button>
+                                  {lmColumns.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => requestDeleteLm(col)}
+                                      aria-label={`Hapus ${col.kode}`}
+                                      title="Hapus kolom LM"
+                                      className="p-0.5 rounded text-rose-500 hover:bg-rose-500/15 cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3 h-3" aria-hidden="true" />
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                            <span
+                              className="text-[10px] font-semibold normal-case truncate max-w-[100px]"
+                              style={{ color: 'var(--ink-soft)' }}
+                              title={col.nama}
+                            >
+                              {col.nama}
+                            </span>
+                          </div>
+                        </th>
+                      ))}
+                      <th className="py-3 px-2.5 font-bold text-center min-w-[78px]">Rata² LM</th>
+                      <th className="py-3 px-2.5 font-bold text-center min-w-[92px]" style={{ color: 'var(--brand)' }}>
+                        SAS / PAS
+                      </th>
+                      <th className="py-3 px-2.5 font-bold text-center min-w-[82px]">Nilai Akhir</th>
+                      <th className="py-3 px-2 font-bold text-center w-16">Pred.</th>
                       {showCatatanField && (
-                        <td className="py-2 px-3">
+                        <th className="py-3 px-3 font-bold min-w-[170px]">Catatan Wali</th>
+                      )}
+                      <th className="py-3 px-3 font-bold text-right w-18">Rapor</th>
+                    </tr>
+                  </thead>
+                  <tbody className="text-sm">
+                    {computedRows.map(({ siswa, draft, calc }, idx) => (
+                      <tr key={siswa.id}>
+                        <td
+                          className="py-2.5 px-3 text-center text-xs font-bold tabular-nums"
+                          style={{ color: 'var(--ink-muted)' }}
+                        >
+                          {idx + 1}
+                        </td>
+                        <td
+                          className="py-2.5 px-3.5 sticky left-0 z-10 border-r"
+                          style={{ background: 'var(--surface-strong)', borderColor: 'var(--row-divider)' }}
+                        >
+                          <div className="font-bold text-sm leading-tight truncate max-w-[210px]" style={{ color: 'var(--ink)' }}>
+                            {siswa.nama}
+                          </div>
+                          <div className="text-[11px] font-mono tabular-nums mt-0.5" style={{ color: 'var(--ink-soft)' }}>
+                            NIS {siswa.nis}
+                          </div>
+                        </td>
+                        {lmColumns.map((col) => (
+                          <td key={col.id} className="py-2 px-2 text-center">
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min={0}
+                              max={100}
+                              step="1"
+                              aria-label={`${siswa.nama} ${col.kode} (${col.nama})`}
+                              disabled={!editable}
+                              value={draft.lm[col.id] ?? ''}
+                              onChange={(e) => handleUpdateLmScore(siswa.id, col.id, e.target.value)}
+                              placeholder="—"
+                              className="glass-input w-20 px-2 py-1.5 rounded-xl text-sm font-bold text-center tabular-nums disabled:opacity-65"
+                            />
+                          </td>
+                        ))}
+                        <td className="py-2.5 px-2.5 text-center font-bold text-xs tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                          {calc.avgLm !== null ? calc.avgLm.toFixed(1) : '—'}
+                        </td>
+                        <td className="py-2 px-2 text-center">
                           <input
-                            type="text"
-                            aria-label={`Catatan wali untuk ${siswa.nama}`}
+                            type="number"
+                            inputMode="decimal"
+                            min={0}
+                            max={100}
+                            step="1"
+                            aria-label={`${siswa.nama} SAS/PAS`}
                             disabled={!editable}
-                            value={draft.catatan_wali}
-                            onChange={(e) => handleUpdateCatatan(siswa.id, e.target.value)}
-                            placeholder="Catatan capaian…"
-                            className="glass-input w-full px-3 py-1.5 rounded-xl text-xs disabled:opacity-65"
+                            value={draft.sas}
+                            onChange={(e) => handleUpdateSas(siswa.id, e.target.value)}
+                            placeholder="—"
+                            className="glass-input w-20 px-2 py-1.5 rounded-xl text-sm font-bold text-center tabular-nums disabled:opacity-65"
                           />
                         </td>
-                      )}
-                      <td className="py-2.5 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setRaporSiswaId(siswa.id)}
-                          aria-label={`Lihat rapor ${siswa.nama}`}
-                          className="px-2.5 py-1.5 rounded-xl bg-[#E6FAF2] text-[#059669] text-xs font-bold hover:brightness-95 cursor-pointer"
-                        >
-                          Rapor
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {editable && (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <p className="text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
-                  Tips: Nilai Akhir = (Rata-rata LM + SAS/PAS) ÷ 2. Gunakan tombol{' '}
-                  <strong>Ekspor Excel (Format RDM)</strong> untuk file siap unggah ke RDM Kemenag.
-                </p>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void handleSaveAll()}
-                  className="btn-brand px-6 py-2.5 rounded-full text-xs font-bold inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer"
-                >
-                  <Save className="w-4 h-4" aria-hidden="true" />
-                  {saving ? 'Menyimpan…' : 'Simpan Semua Nilai'}
-                </button>
+                        <td className="py-2.5 px-2.5 text-center">
+                          <span
+                            className="inline-flex items-center justify-center min-w-[52px] px-2.5 py-1 rounded-xl text-xs font-extrabold tabular-nums"
+                            style={{
+                              background: 'var(--brand-soft, rgba(5, 150, 105, 0.14))',
+                              color: 'var(--brand)',
+                            }}
+                          >
+                            {calc.hasScore ? calc.nilaiAkhir.toFixed(1) : '—'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2 text-center">
+                          <span
+                            className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-extrabold ${getPredikatBadgeClass(
+                              calc.predikat
+                            )}`}
+                          >
+                            {calc.predikat}
+                          </span>
+                        </td>
+                        {showCatatanField && (
+                          <td className="py-2 px-3">
+                            <input
+                              type="text"
+                              aria-label={`Catatan wali untuk ${siswa.nama}`}
+                              disabled={!editable}
+                              value={draft.catatan_wali}
+                              onChange={(e) => handleUpdateCatatan(siswa.id, e.target.value)}
+                              placeholder="Catatan capaian…"
+                              className="glass-input w-full px-3 py-1.5 rounded-xl text-xs disabled:opacity-65"
+                            />
+                          </td>
+                        )}
+                        <td className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setRaporSiswaId(siswa.id)}
+                            aria-label={`Lihat rapor ${siswa.nama}`}
+                            className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 text-xs font-bold hover:bg-emerald-500/25 cursor-pointer"
+                          >
+                            Rapor
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            )}
-          </>
-        )}
-      </div>
+
+              {editable && (
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  <p className="text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
+                    Nilai Akhir = (Rata-rata LM + SAS/PAS) ÷ 2. Gunakan{' '}
+                    <strong>Ekspor Excel RDM</strong> untuk file siap unggah ke RDM Kemenag.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleSaveAll()}
+                    className="btn-brand px-6 py-2.5 rounded-full text-xs font-bold inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Save className="w-4 h-4" aria-hidden="true" />
+                    {saving ? 'Menyimpan…' : 'Simpan Semua Nilai'}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {/* Modal Tambah / Edit Nama Bab LM */}
       <Modal
@@ -977,7 +1210,6 @@ export function NilaiPage() {
               id="lm-nama-input"
               type="text"
               required
-              autoFocus
               value={lmNameInput}
               onChange={(e) => setLmNameInput(e.target.value)}
               placeholder="Contoh: Bab 3 — Matriks & Determinan…"

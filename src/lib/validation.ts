@@ -97,6 +97,25 @@ export const pengumumanSchema = z.object({
   tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal tidak valid'),
 });
 
+export const kalenderSchema = z
+  .object({
+    judul: z.string().trim().min(3, 'Judul agenda minimal 3 karakter').max(160),
+    tanggal_mulai: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal mulai tidak valid'),
+    tanggal_selesai: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal selesai tidak valid'),
+    kategori: z.enum([
+      'Kegiatan Madrasah',
+      'Ujian / PTS / PAS',
+      'Hari Libur',
+      'Rapat / Agenda Guru',
+    ]),
+    warna: z.enum(['hijau', 'kuning', 'merah', 'biru']),
+    keterangan: z.string().trim().max(500).default(''),
+  })
+  .refine((d) => d.tanggal_selesai >= d.tanggal_mulai, {
+    message: 'Tanggal selesai tidak boleh sebelum tanggal mulai',
+    path: ['tanggal_selesai'],
+  });
+
 export const pengaturanSchema = z.object({
   nama_madrasah: z.string().trim().min(3, 'Nama madrasah wajib diisi').max(120),
   nsm: z.string().trim().max(30),

@@ -321,3 +321,34 @@ from (values
 ) as v(hari, jam, nama_kelas, mapel, guru_nama, ruang)
 join public.kelas k on k.nama_kelas = v.nama_kelas
 where not exists (select 1 from public.jadwal);
+
+
+-- Seed Kalender Pendidikan TP 2026/2027
+insert into public.kalender_pendidikan (
+  tanggal_mulai,
+  tanggal_selesai,
+  judul,
+  kategori,
+  warna,
+  keterangan
+)
+select
+  v.tanggal_mulai::date,
+  v.tanggal_selesai::date,
+  v.judul,
+  v.kategori,
+  v.warna,
+  v.keterangan
+from (values
+  ('2026-12-01', '2026-12-10', 'Sumatif Akhir Semester (SAS) Ganjil', 'Ujian / PTS / PAS', 'kuning', 'Pelaksanaan asesmen sumatif akhir semester ganjil seluruh rombel X.1 s.d. XII.3.'),
+  ('2026-12-19', '2026-12-19', 'Pembagian Rapor Semester Ganjil', 'Kegiatan Madrasah', 'hijau', 'Penyerahan laporan hasil belajar RDM kepada orang tua/wali siswa.'),
+  ('2026-12-21', '2026-12-31', 'Libur Akhir Semester Ganjil', 'Hari Libur', 'merah', 'Libur semester ganjil Tahun Pelajaran 2026/2027.'),
+  ('2027-01-01', '2027-01-01', 'Libur Tahun Baru Masehi 2027', 'Hari Libur', 'merah', 'Hari libur nasional Tahun Baru Masehi 2027.'),
+  ('2027-01-02', '2027-01-02', 'Rapat Kerja & Persiapan KBM Semester Genap', 'Rapat / Agenda Guru', 'biru', 'Koordinasi perangkat ajar, jadwal KBM, dan pembagian tugas tambahan guru.'),
+  ('2027-01-04', '2027-01-04', 'Hari Pertama Masuk KBM & Apel Pagi', 'Kegiatan Madrasah', 'hijau', 'Awal kegiatan belajar mengajar aktif beserta apel pembinaan wali kelas.'),
+  ('2027-01-16', '2027-01-16', 'Peringatan Isra Mi''raj Nabi Muhammad SAW', 'Kegiatan Madrasah', 'hijau', 'Pengajian akbar & lomba keagamaan siswa MA Nurul Islam Tengaran.'),
+  ('2027-01-25', '2027-01-26', 'Supervisi Akademik & Perangkat Mengajar', 'Rapat / Agenda Guru', 'biru', 'Supervisi kelengkapan modul ajar dan jurnal mengajar oleh Kepala Madrasah & Waka Kurikulum.'),
+  ('2027-03-08', '2027-03-13', 'Sumatif Tengah Semester (STS / PTS)', 'Ujian / PTS / PAS', 'kuning', 'Evaluasi capaian pembelajaran tengah semester seluruh mata pelajaran.'),
+  ('2027-06-01', '2027-06-10', 'Sumatif Akhir Tahun (SAT / PAT) 2026/2027', 'Ujian / PTS / PAS', 'kuning', 'Ujian kenaikan kelas X dan XI Tahun Pelajaran 2026/2027.')
+) as v(tanggal_mulai, tanggal_selesai, judul, kategori, warna, keterangan)
+where not exists (select 1 from public.kalender_pendidikan limit 1);

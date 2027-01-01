@@ -114,6 +114,7 @@ const INITIAL_DATA: AcademicDataState = {
   nilai: [],
   kesiswaan: [],
   pengumuman: [],
+  kalender_pendidikan: [],
 };
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -179,6 +180,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         kesiswaanRes,
         pengaturanRes,
         penggunaRes,
+        kalenderRes,
       ] = await Promise.all([
         supabase.from('kelas').select('*').order('nama_kelas', { ascending: true }),
         supabase.from('siswa').select('*').order('nama', { ascending: true }),
@@ -192,6 +194,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         supabase.from('kesiswaan').select('*').order('tanggal', { ascending: false }).order('id', { ascending: false }),
         supabase.from('pengaturan').select('*').eq('id', 1).maybeSingle(),
         supabase.from('pengguna').select('*').order('nama', { ascending: true }),
+        supabase.from('kalender_pendidikan').select('*').order('tanggal_mulai', { ascending: true }).order('id', { ascending: true }),
       ]);
 
       const errors: string[] = [];
@@ -207,6 +210,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (kesiswaanRes.error) errors.push(`kesiswaan: ${kesiswaanRes.error.message}`);
       if (pengaturanRes.error) errors.push(`pengaturan: ${pengaturanRes.error.message}`);
       if (penggunaRes.error) errors.push(`pengguna: ${penggunaRes.error.message}`);
+      if (kalenderRes.error) errors.push(`kalender_pendidikan: ${kalenderRes.error.message}`);
 
       setData({
         kelas: (kelasRes.data ?? []) as AcademicDataState['kelas'],
@@ -221,6 +225,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         kesiswaan: (kesiswaanRes.data ?? []) as AcademicDataState['kesiswaan'],
         pengaturan: (pengaturanRes.data as Pengaturan | null) ?? DEFAULT_PENGATURAN,
         pengguna: normalizePenggunaList(penggunaRes.data ?? []),
+        kalender_pendidikan: (kalenderRes.data ?? []) as AcademicDataState['kalender_pendidikan'],
       });
 
       if (errors.length > 0) {
@@ -330,9 +335,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
       const client = requireSupabase();
       if (
-        ['absensi', 'jurnal_mengajar', 'absensi_guru', 'nilai', 'kesiswaan', 'pengumuman'].includes(
-          table
-        ) &&
+        [
+          'absensi',
+          'jurnal_mengajar',
+          'absensi_guru',
+          'nilai',
+          'kesiswaan',
+          'pengumuman',
+          'kalender_pendidikan',
+        ].includes(table) &&
         authUser?.id
       ) {
         clean.created_by = authUser.id;
@@ -698,11 +709,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
     !effectiveRoles.some((r) => ['admin', 'kepsek', 'waka_kurikulum', 'waka_kesiswaan'].includes(r));
 
   const waliKelasId = useMemo(() => {
-    if (!profile || !effectiveRoles.includes('wali_kelas') || !profile.kelas_binaan) return null;
-    const found = data.kelas.find(
-      (k) => k.nama_kelas.toLowerCase().trim() === profile.kelas_binaan.toLowerCase().trim()
-    );
-    return found ? found.id : null;
+    if (!profile || !effectiveRoles.includes('wali_kelas')) return null;
+    if (profile.kelas_binaan?.trim()) {
+      const byBinaan = data.kelas.find(
+        (k) => k.nama_kelas.toLowerCase().trim() === profile.kelas_binaan.toLowerCase().trim()
+      );
+      if (byBinaan) return byBinaan.id;
+    }
+    const profName = profile.nama?.toLowerCase().trim();
+    if (profName) {
+      const byWaliName = data.kelas.find(
+        (k) => k.wali_kelas && k.wali_kelas.toLowerCase().trim() === profName
+      );
+      if (byWaliName) return byWaliName.id;
+    }
+    return null;
   }, [profile, effectiveRoles, data.kelas]);
 
   const scopedSiswa = useMemo(() => {
@@ -738,7 +759,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const getSiswaAvgNilai = useCallback(
     (siswaId: number) => {
-      const list = data.nilai.filter((n) => n.siswa_id === siswaId);
+      const list = data.nilai.filter((n) => {
+        if (n.siswa_id !== siswaId) return false;
+        const hasLm =
+          Array.isArray(n.nilai_lm) && n.nilai_lm.some((item) => typeof item?.nilai === 'number');
+        const hasSas = typeof n.nilai_sas === 'number';
+        const hasLegacyOrFinal =
+          Number(n.nilai_akhir ?? 0) > 0 ||
+          Number(n.tugas ?? 0) > 0 ||
+          Number(n.uts ?? 0) > 0 ||
+          Number(n.uas ?? 0) > 0;
+        return hasLm || hasSas || hasLegacyOrFinal;
+      });
       if (!list.length) return null;
       const sum = list.reduce((acc, n) => acc + Number(n.nilai_akhir ?? 0), 0);
       return (sum / list.length).toFixed(1);

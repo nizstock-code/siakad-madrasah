@@ -38,12 +38,28 @@ export function RaporModal({ siswaId, initialSemester, onClose }: RaporModalProp
   const siswa = siswaId ? getSiswaById(siswaId) : null;
   const kelas = siswa ? getKelasById(siswa.kelas_id) : null;
 
-  const nilaiList = useMemo(() => {
+  const allSemesterNilai = useMemo(() => {
     if (!siswa) return [];
     return data.nilai.filter(
       (n) => n.siswa_id === siswa.id && n.semester === selectedSemester
     );
   }, [data.nilai, siswa, selectedSemester]);
+
+  const nilaiList = useMemo(
+    () =>
+      allSemesterNilai.filter((n) => {
+        const hasLm =
+          Array.isArray(n.nilai_lm) && n.nilai_lm.some((item) => typeof item?.nilai === 'number');
+        const hasSas = typeof n.nilai_sas === 'number';
+        const hasLegacyOrFinal =
+          Number(n.nilai_akhir ?? 0) > 0 ||
+          Number(n.tugas ?? 0) > 0 ||
+          Number(n.uts ?? 0) > 0 ||
+          Number(n.uas ?? 0) > 0;
+        return hasLm || hasSas || hasLegacyOrFinal;
+      }),
+    [allSemesterNilai]
+  );
 
   const totalNilai = useMemo(
     () => nilaiList.reduce((acc, n) => acc + Number(n.nilai_akhir ?? 0), 0),
@@ -76,7 +92,7 @@ export function RaporModal({ siswaId, initialSemester, onClose }: RaporModalProp
   if (!siswa) return null;
 
   const catatan =
-    nilaiList.find((n) => n.catatan_wali && n.catatan_wali.trim())?.catatan_wali ||
+    allSemesterNilai.find((n) => n.catatan_wali && n.catatan_wali.trim())?.catatan_wali ||
     'Pertahankan semangat belajar, kedisiplinan ibadah, dan akhlak mulia di lingkungan madrasah.';
 
   return (

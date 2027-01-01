@@ -1,11 +1,22 @@
 import { useMemo } from 'react';
-import { Calendar, FileSpreadsheet, Plus, Printer, RotateCcw } from 'lucide-react';
+import {
+  Award,
+  BookOpen,
+  Calendar,
+  CalendarDays,
+  ClipboardCheck,
+  RotateCcw,
+  Settings,
+  UserCheck,
+  UserCog,
+  type LucideIcon,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { ROLE_GREETINGS, ROLE_META } from '../../lib/constants';
 import { formatTanggalIndo } from '../../lib/format';
 import { getProfileDisplayName } from '../../lib/profileHelpers';
-import type { MenuKey } from '../../types/database';
+import type { MenuKey, RoleKey } from '../../types/database';
 import { UserAvatar } from '../ui/UserAvatar';
 
 interface TopBarProps {
@@ -14,13 +25,46 @@ interface TopBarProps {
   onOpenProfile?: () => void;
 }
 
+interface QuickActionDef {
+  label: string;
+  target: MenuKey;
+  icon: LucideIcon;
+  primary?: boolean;
+}
+
+const ROLE_QUICK_ACTIONS: Record<RoleKey, [QuickActionDef, QuickActionDef]> = {
+  guru: [
+    { label: 'Isi Jurnal Hari Ini', target: 'jurnal', icon: BookOpen, primary: true },
+    { label: 'Jadwal Saya', target: 'jadwal', icon: CalendarDays },
+  ],
+  wali_kelas: [
+    { label: 'Isi Jurnal Hari Ini', target: 'jurnal', icon: BookOpen, primary: true },
+    { label: 'Absensi Kelas Binaan', target: 'absensi', icon: ClipboardCheck },
+  ],
+  waka_kurikulum: [
+    { label: 'Kelola Jadwal', target: 'jadwal', icon: CalendarDays, primary: true },
+    { label: 'Isi Jurnal', target: 'jurnal', icon: BookOpen },
+  ],
+  waka_kesiswaan: [
+    { label: 'Pantau Absensi & Poin', target: 'kesiswaan', icon: Award, primary: true },
+    { label: 'Isi Jurnal', target: 'jurnal', icon: BookOpen },
+  ],
+  kepsek: [
+    { label: 'Pantau Jurnal Hari Ini', target: 'jurnal', icon: BookOpen, primary: true },
+    { label: 'Rekap Kehadiran', target: 'absensi_guru', icon: UserCheck },
+  ],
+  admin: [
+    { label: 'Manajemen Pengguna', target: 'pengguna', icon: UserCog, primary: true },
+    { label: 'Pengaturan Madrasah', target: 'pengaturan', icon: Settings },
+  ],
+};
+
 export function TopBar({ activePage, onNavigate, onOpenProfile }: TopBarProps) {
   const {
     profile,
     effectiveRole,
     effectiveRoles,
     hasMenu,
-    canEdit,
     isPreviewingRole,
     setViewRole,
   } = useAuth();
@@ -36,12 +80,12 @@ export function TopBar({ activePage, onNavigate, onOpenProfile }: TopBarProps) {
 
   const fullDisplayName = getProfileDisplayName(profile);
   const greeting = ROLE_GREETINGS[effectiveRole] ?? ROLE_GREETINGS.guru;
-  const primaryRoleMeta = ROLE_META[effectiveRole];
+  const quickActions = ROLE_QUICK_ACTIONS[effectiveRole] ?? ROLE_QUICK_ACTIONS.guru;
 
   return (
     <section
       aria-label="Sambutan Dashboard"
-      className="glass-topbar rounded-[28px] px-5 sm:px-6 py-5 no-print relative z-10"
+      className="glass-topbar rounded-[24px] sm:rounded-[28px] px-4 sm:px-6 py-4 sm:py-5 no-print relative z-10"
     >
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         {/* Kiri: Avatar + Sapaan Profesional Dinamis sesuai Role Aktif */}
@@ -128,38 +172,33 @@ export function TopBar({ activePage, onNavigate, onOpenProfile }: TopBarProps) {
           </div>
         </div>
 
-        {/* Kanan: Aksi Cepat sesuai Role (tanpa kotak pencarian, tanpa notifikasi/tema duplikat) */}
+        {/* Kanan: Tombol Aksi Cepat Dinamis sesuai Role Aktif */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {hasMenu('nilai') && activePage !== 'nilai' && (
-            <button
-              type="button"
-              onClick={() => onNavigate('nilai')}
-              className="btn-brand h-10 px-4 rounded-full text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2"
-            >
-              {canEdit('nilai') ? (
-                <>
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Input Nilai Cepat</span>
-                </>
-              ) : (
-                <>
-                  <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Lihat Nilai</span>
-                </>
-              )}
-            </button>
-          )}
-          {hasMenu('rekap') && activePage !== 'rekap' && (
-            <button
-              type="button"
-              onClick={() => onNavigate('rekap')}
-              className="glass-pill h-10 px-4 rounded-full text-xs font-bold flex items-center gap-1.5 hover:brightness-105 transition shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
-              title={`Cetak Rapor — ${primaryRoleMeta.label}`}
-            >
-              <Printer className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} aria-hidden="true" />
-              <span>Cetak Rapor</span>
-            </button>
-          )}
+          {quickActions.map((action) => {
+            if (!hasMenu(action.target) || activePage === action.target) return null;
+            const Icon = action.icon;
+            return action.primary ? (
+              <button
+                key={action.label}
+                type="button"
+                onClick={() => onNavigate(action.target)}
+                className="btn-brand h-10 px-4 rounded-full text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2"
+              >
+                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{action.label}</span>
+              </button>
+            ) : (
+              <button
+                key={action.label}
+                type="button"
+                onClick={() => onNavigate(action.target)}
+                className="glass-pill h-10 px-4 rounded-full text-xs font-bold flex items-center gap-1.5 hover:brightness-105 transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
+              >
+                <Icon className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} aria-hidden="true" />
+                <span>{action.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </section>

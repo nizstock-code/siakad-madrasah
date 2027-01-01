@@ -329,7 +329,7 @@ export function JadwalPage({ onSelectJadwalForJurnal }: JadwalPageProps) {
       <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-soft)' }}>
         {showAllScheduleView
           ? 'Gunakan filter Per Kelas atau Per Hari untuk menelusuri seluruh jadwal X.1–XII.3.'
-          : 'Klik kotak berwarna untuk membuka Presensi & Jurnal atau mengedit slot.'}
+          : 'Klik kotak berwarna untuk membuka Jurnal dan Presensi atau mengedit slot.'}
       </div>
     </div>
   );
@@ -348,7 +348,7 @@ export function JadwalPage({ onSelectJadwalForJurnal }: JadwalPageProps) {
           </h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--ink-muted)' }}>
             {showMyScheduleView
-              ? `${myTotalJp} jam pelajaran per pekan. Pilih jam hari ini saat waktu mengajar untuk mengisi presensi & jurnal.`
+              ? `${myTotalJp} jam pelajaran per pekan. Pilih jam hari ini saat waktu mengajar untuk mengisi jurnal dan presensi.`
               : showAllScheduleView
                 ? `Jadwal lengkap seluruh rombel ${sortedKelas[0]?.nama_kelas ?? 'X.1'} s.d. ${sortedKelas[sortedKelas.length - 1]?.nama_kelas ?? 'XII.3'} (${data.jadwal.length} slot aktif).`
                 : 'Susun jadwal KBM bebas bentrok untuk seluruh kelas dan terbitkan langsung ke halaman Jadwal Saya guru.'}

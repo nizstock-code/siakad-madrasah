@@ -9,7 +9,7 @@ import {
 } from './masterSchedule2026';
 import type { AcademicDataState, Pengguna } from '../types/database';
 
-const DATA_KEY = 'siakad-ma-demo-data-v6';
+const DATA_KEY = 'siakad-ma-demo-data-v7';
 const SESSION_KEY = 'siakad-ma-demo-user-id';
 
 export function buildDemoSeed(): AcademicDataState {
@@ -143,6 +143,18 @@ export function buildDemoSeed(): AcademicDataState {
       { id: 2, judul: 'Batas Akhir Input Nilai UTS & UAS', isi: 'Seluruh bapak/ibu guru diharapkan menyelesaikan input nilai rapor sebelum rapat pleno evaluasi semester.', kategori: 'Ujian', tanggal: today },
       { id: 3, judul: 'Jadwal KBM Resmi TP 2026/2027 Terbit', isi: 'Jadwal pelajaran 9 rombel (X.1–XII.3) dan 24 guru telah diterbitkan. Silakan cek menu Jadwal Saya.', kategori: 'Akademik', tanggal: today },
     ],
+    kalender_pendidikan: [
+      { id: 1, tanggal_mulai: '2026-12-07', tanggal_selesai: '2026-12-16', judul: 'Sumatif Akhir Semester (SAS) Ganjil', kategori: 'Ujian / PTS / PAS', warna: 'kuning', keterangan: 'Pelaksanaan ujian Sumatif Akhir Semester Ganjil TP 2026/2027 seluruh kelas X, XI, dan XII.' },
+      { id: 2, tanggal_mulai: '2026-12-19', tanggal_selesai: '2026-12-19', judul: 'Pembagian Rapor Semester Ganjil', kategori: 'Kegiatan Madrasah', warna: 'hijau', keterangan: 'Penyerahan Laporan Hasil Belajar (RDM) Semester Ganjil bersama wali murid di ruang kelas masing-masing.' },
+      { id: 3, tanggal_mulai: '2026-12-21', tanggal_selesai: '2027-01-02', judul: 'Libur Akhir Semester Ganjil & Tahun Baru', kategori: 'Hari Libur', warna: 'merah', keterangan: 'Libur semester ganjil TP 2026/2027 dan libur nasional Tahun Baru 2027.' },
+      { id: 4, tanggal_mulai: '2027-01-01', tanggal_selesai: '2027-01-01', judul: 'Libur Nasional Tahun Baru Masehi 2027', kategori: 'Hari Libur', warna: 'merah', keterangan: 'Hari Libur Nasional Tahun Baru 2027.' },
+      { id: 5, tanggal_mulai: '2027-01-04', tanggal_selesai: '2027-01-04', judul: 'Hari Pertama Masuk & Apel Awal Semester Genap', kategori: 'Kegiatan Madrasah', warna: 'hijau', keterangan: 'Apel pembukaan KBM Semester Genap TP 2026/2027 pukul 07.15 WIB di lapangan utama.' },
+      { id: 6, tanggal_mulai: '2027-01-05', tanggal_selesai: '2027-01-05', judul: 'Rapat Dinas & Koordinasi Perangkat Ajar Guru', kategori: 'Rapat / Agenda Guru', warna: 'biru', keterangan: 'Koordinasi program pembelajaran, jurnal KBM, dan target capaian RDM Semester Genap.' },
+      { id: 7, tanggal_mulai: '2027-01-16', tanggal_selesai: '2027-01-16', judul: "Peringatan Isra Mi'raj Nabi Muhammad SAW", kategori: 'Kegiatan Madrasah', warna: 'hijau', keterangan: "Pengajian akbar dan lomba keagamaan antar rombel memperingati Isra Mi'raj." },
+      { id: 8, tanggal_mulai: '2027-02-08', tanggal_selesai: '2027-02-08', judul: 'Rapat Evaluasi Bulanan Dewan Guru & Wali Kelas', kategori: 'Rapat / Agenda Guru', warna: 'biru', keterangan: 'Evaluasi presensi siswa, ketertiban jurnal mengajar, dan pembinaan wali kelas.' },
+      { id: 9, tanggal_mulai: '2027-03-08', tanggal_selesai: '2027-03-15', judul: 'Penilaian Tengah Semester (PTS) Genap', kategori: 'Ujian / PTS / PAS', warna: 'kuning', keterangan: 'Pelaksanaan asesmen sumatif tengah semester genap TP 2026/2027.' },
+      { id: 10, tanggal_mulai: '2027-06-07', tanggal_selesai: '2027-06-16', judul: 'Sumatif Akhir Tahun (SAT / PAT)', kategori: 'Ujian / PTS / PAS', warna: 'kuning', keterangan: 'Ujian kenaikan kelas untuk kelas X dan XI TP 2026/2027.' },
+    ],
   };
 }
 
@@ -162,6 +174,7 @@ export function loadDemoData(): AcademicDataState {
       pengaturan: parsed.pengaturan ?? seed.pengaturan,
       jurnal_mengajar: parsed.jurnal_mengajar ?? seed.jurnal_mengajar,
       absensi_guru: parsed.absensi_guru ?? seed.absensi_guru,
+      kalender_pendidikan: parsed.kalender_pendidikan ?? seed.kalender_pendidikan,
     };
   } catch {
     return buildDemoSeed();

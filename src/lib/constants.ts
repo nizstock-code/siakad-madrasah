@@ -76,6 +76,7 @@ export const ALL_EDITABLE_MODULES: EditableModule[] = [
   'nilai',
   'kesiswaan',
   'pengumuman',
+  'kalender_pendidikan',
   'pengguna',
   'pengaturan',
 ];
@@ -98,6 +99,7 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
       'siswa',
       'guru',
       'kelas',
+      'wali_kelas',
       'jadwal',
       'absensi',
       'jurnal',
@@ -120,6 +122,7 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
       nilai: true,
       kesiswaan: true,
       pengumuman: true,
+      kalender_pendidikan: true,
       pengguna: true,
       pengaturan: true,
     },
@@ -153,6 +156,7 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
       nilai: false,
       kesiswaan: false,
       pengumuman: true,
+      kalender_pendidikan: false,
       pengguna: false,
       pengaturan: false,
     },
@@ -177,12 +181,13 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
       guru: true,
       kelas: true,
       jadwal: true,
-      absensi: false,
+      absensi: true,
       jurnal: true,
       absensi_guru: true,
       nilai: true,
       kesiswaan: false,
       pengumuman: true,
+      kalender_pendidikan: true,
       pengguna: false,
       pengaturan: false,
     },
@@ -194,7 +199,9 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
     menus: [
       'dashboard',
       'siswa',
+      'jadwal',
       'absensi',
+      'jurnal',
       'absensi_guru',
       'kesiswaan',
       'pengumuman',
@@ -205,11 +212,12 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
       kelas: false,
       jadwal: false,
       absensi: true,
-      jurnal: false,
+      jurnal: true,
       absensi_guru: true,
       nilai: false,
       kesiswaan: true,
       pengumuman: true,
+      kalender_pendidikan: false,
       pengguna: false,
       pengaturan: false,
     },
@@ -220,6 +228,7 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
     color: 'bg-[#E6FAF2] text-[#059669]',
     menus: [
       'dashboard',
+      'wali_kelas',
       'siswa',
       'jadwal',
       'absensi',
@@ -239,6 +248,7 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
       nilai: true,
       kesiswaan: true,
       pengumuman: false,
+      kalender_pendidikan: false,
       pengguna: false,
       pengaturan: false,
     },
@@ -266,6 +276,7 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
       nilai: true,
       kesiswaan: false,
       pengumuman: false,
+      kalender_pendidikan: false,
       pengguna: false,
       pengaturan: false,
     },
@@ -325,6 +336,7 @@ export interface MenuDef {
     | 'users'
     | 'graduation-cap'
     | 'school'
+    | 'book-user'
     | 'calendar-days'
     | 'clipboard-check'
     | 'book-open'
@@ -343,9 +355,10 @@ export const MENU_DEFS: Record<MenuKey, MenuDef> = {
   siswa: { label: 'Data Siswa', icon: 'users' },
   guru: { label: 'Guru & Staf', icon: 'graduation-cap' },
   kelas: { label: 'Manajemen Kelas', icon: 'school' },
+  wali_kelas: { label: 'Wali Kelas', icon: 'book-user' },
   jadwal: { label: 'Jadwal Pelajaran', icon: 'calendar-days' },
   absensi: { label: 'Absensi Siswa', icon: 'clipboard-check', hasBadge: true },
-  jurnal: { label: 'Presensi & Jurnal', icon: 'book-open' },
+  jurnal: { label: 'Jurnal dan Presensi', icon: 'book-open' },
   absensi_guru: { label: 'Rekap Kehadiran Guru', icon: 'user-check' },
   nilai: { label: 'Input Nilai & Rapor', icon: 'file-spreadsheet' },
   kesiswaan: { label: 'Poin & Prestasi', icon: 'award' },
@@ -363,11 +376,11 @@ export interface MenuGroup {
 export const MENU_GROUPS: MenuGroup[] = [
   {
     label: 'MAIN',
-    items: ['dashboard', 'siswa', 'guru', 'jadwal'],
+    items: ['dashboard', 'wali_kelas', 'siswa', 'guru', 'jadwal'],
   },
   {
     label: 'AKADEMIK',
-    items: ['absensi', 'jurnal', 'absensi_guru', 'nilai', 'kelas'],
+    items: ['jurnal', 'absensi', 'absensi_guru', 'nilai', 'kelas'],
   },
   {
     label: 'KESISWAAN',

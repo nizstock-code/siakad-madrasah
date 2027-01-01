@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { Edit3, Plus, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useToast } from '../context/ToastContext';
@@ -116,13 +116,15 @@ export function GuruPage() {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#23213D]">Data Guru & Staf</h1>
-          <p className="text-sm text-[#6E6D86]">
+          <h1 className="text-xl sm:text-2xl font-extrabold" style={{ color: 'var(--ink)' }}>
+            Data Guru &amp; Staf
+          </h1>
+          <p className="text-xs sm:text-sm" style={{ color: 'var(--ink-muted)' }}>
             {editable
-              ? 'Kelola tenaga pendidik, NIP, dan mata pelajaran.'
+              ? 'Kelola tenaga pendidik, NIP, mata pelajaran, dan beban jam mengajar.'
               : 'Mode Monitoring (Read-Only).'}
           </p>
         </div>
@@ -130,107 +132,191 @@ export function GuruPage() {
           <button
             type="button"
             onClick={openCreate}
-            className="px-5 py-2.5 rounded-full bg-[#846EDE] hover:bg-[#6D58C8] text-white text-xs font-bold shadow-md flex items-center gap-2 self-start"
+            className="btn-brand px-4 sm:px-5 py-2.5 rounded-full text-xs font-bold shadow-sm inline-flex items-center gap-1.5 self-start cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> Tambah Guru
+            <Plus className="w-4 h-4" aria-hidden="true" /> Tambah Guru
           </button>
         )}
       </div>
 
-      <div className="soft-card p-5 space-y-4">
+      <div className="glass-card p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
         <div className="relative max-w-sm">
-          <Search className="w-4 h-4 text-[#6E6D86] absolute left-4 top-1/2 -translate-y-1/2" />
+          <Search
+            className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
+            style={{ color: 'var(--ink-soft)' }}
+            aria-hidden="true"
+          />
           <input
             type="text"
-            placeholder="Cari nama guru, NIP, atau mapel..."
+            aria-label="Cari guru"
+            placeholder="Cari nama guru, NIP, atau mapel…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 rounded-full bg-[#F3F4FA] text-sm outline-none focus:ring-2 focus:ring-[#846EDE]/40"
+            className="glass-input w-full pl-9 pr-3.5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm"
           />
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[650px]">
-            <thead>
-              <tr className="text-[11px] uppercase tracking-wider text-[#6E6D86] border-b border-[#F0F0F7]">
-                <th className="py-3 px-4 font-bold">Nama Guru</th>
-                <th className="py-3 px-4 font-bold">NIP</th>
-                <th className="py-3 px-4 font-bold">Mata Pelajaran</th>
-                <th className="py-3 px-4 font-bold text-center">Beban JP</th>
-                <th className="py-3 px-4 font-bold">Jabatan</th>
-                <th className="py-3 px-4 font-bold">Status</th>
-                {editable && <th className="py-3 px-4 font-bold text-right">Aksi</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F4F4FA] text-sm">
-              {filtered.length > 0 ? (
-                filtered.map((g) => {
-                  const jp = totalJpByGuru.get(g.nama.trim().toLowerCase()) ?? 0;
-                  return (
-                  <tr key={g.id} className="hover:bg-[#F9F9FE] transition-colors">
-                    <td className="py-3 px-4 font-bold text-[#23213D]">{g.nama}</td>
-                    <td className="py-3 px-4 text-xs text-[#6E6D86] font-mono tabular-nums">
-                      {g.nip || '-'}
-                    </td>
-                    <td className="py-3 px-4">{g.mapel}</td>
-                    <td className="py-3 px-4 text-center whitespace-nowrap">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums ${
-                          jp > 0
-                            ? 'bg-[#E7F1FF] text-[#2563EB]'
-                            : 'bg-[#F3F4FA] text-[#6E6D86]'
-                        }`}
-                      >
-                        {jp} JP
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#EFEAFF] text-[#6D58C8]">
-                        {g.jabatan || 'Guru Mapel'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                          g.status === 'Aktif'
-                            ? 'bg-[#E6FAF2] text-[#059669]'
-                            : 'bg-[#FFF5D9] text-[#B45309]'
-                        }`}
-                      >
-                        {g.status}
-                      </span>
-                    </td>
+        {filtered.length === 0 ? (
+          <EmptyState title="Tidak ada data guru ditemukan" />
+        ) : (
+          <>
+            {/* Tampilan Mobile Kompak (< 768px) — Tanpa Scroll Kanan */}
+            <div
+              className="md:hidden divide-y rounded-2xl border overflow-hidden"
+              style={{ borderColor: 'var(--row-divider)', background: 'var(--surface-subtle)' }}
+            >
+              {filtered.map((g) => {
+                const jp = totalJpByGuru.get(g.nama.trim().toLowerCase()) ?? 0;
+                return (
+                  <div key={g.id} className="px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-extrabold truncate" style={{ color: 'var(--ink)' }}>
+                          {g.nama}
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 tabular-nums ${
+                            jp > 0
+                              ? 'bg-sky-500/15 text-sky-700'
+                              : 'bg-slate-500/10 text-slate-600'
+                          }`}
+                        >
+                          {jp} JP
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-semibold truncate" style={{ color: 'var(--brand)' }}>
+                        {g.mapel}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 text-[10.5px] tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                        <span>{g.jabatan || 'Guru Mapel'}</span>
+                        {g.nip && <span className="font-mono">• NIP {g.nip}</span>}
+                        <span
+                          className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-bold ${
+                            g.status === 'Aktif'
+                              ? 'bg-emerald-500/15 text-emerald-700'
+                              : 'bg-amber-500/15 text-amber-700'
+                          }`}
+                        >
+                          {g.status}
+                        </span>
+                      </div>
+                    </div>
+
                     {editable && (
-                      <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                      <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
                           onClick={() => openEdit(g)}
-                          className="px-2.5 py-1.5 rounded-xl bg-[#E7F1FF] text-[#2563EB] text-xs font-bold"
+                          aria-label={`Edit ${g.nama}`}
+                          className="p-1.5 rounded-lg bg-sky-500/15 text-sky-700 cursor-pointer"
                         >
-                          Edit
+                          <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleting(g)}
-                          className="px-2.5 py-1.5 rounded-xl bg-[#FFEBE5] text-[#E05A40] text-xs font-bold"
+                          aria-label={`Hapus ${g.nama}`}
+                          className="p-1.5 rounded-lg bg-rose-500/15 text-rose-600 cursor-pointer"
                         >
-                          Hapus
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
-                      </td>
+                      </div>
                     )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Tampilan Tabel Desktop (>= 768px) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr
+                    className="text-[11px] uppercase tracking-wider border-b"
+                    style={{ color: 'var(--ink-muted)', borderColor: 'var(--row-divider)' }}
+                  >
+                    <th className="py-3 px-4 font-bold">Nama Guru</th>
+                    <th className="py-3 px-3 font-bold">NIP</th>
+                    <th className="py-3 px-3 font-bold">Mata Pelajaran</th>
+                    <th className="py-3 px-3 font-bold text-center">Beban JP</th>
+                    <th className="py-3 px-3 font-bold">Jabatan</th>
+                    <th className="py-3 px-3 font-bold">Status</th>
+                    {editable && <th className="py-3 px-4 font-bold text-right">Aksi</th>}
                   </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={editable ? 7 : 6}>
-                    <EmptyState title="Tidak ada data guru ditemukan" />
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody className="divide-y text-sm" style={{ borderColor: 'var(--row-divider)' }}>
+                  {filtered.map((g) => {
+                    const jp = totalJpByGuru.get(g.nama.trim().toLowerCase()) ?? 0;
+                    return (
+                      <tr key={g.id} className="hover:bg-black/[0.02] transition-colors">
+                        <td className="py-2.5 px-4 font-bold" style={{ color: 'var(--ink)' }}>
+                          {g.nama}
+                        </td>
+                        <td className="py-2.5 px-3 text-xs font-mono tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                          {g.nip || '-'}
+                        </td>
+                        <td className="py-2.5 px-3 text-xs sm:text-sm" style={{ color: 'var(--ink)' }}>
+                          {g.mapel}
+                        </td>
+                        <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${
+                              jp > 0
+                                ? 'bg-sky-500/15 text-sky-700'
+                                : 'bg-slate-500/10 text-slate-600'
+                            }`}
+                          >
+                            {jp} JP
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <span
+                            className="px-2.5 py-0.5 rounded-full text-xs font-bold"
+                            style={{
+                              background: 'var(--brand-soft, rgba(5, 150, 105, 0.12))',
+                              color: 'var(--brand)',
+                            }}
+                          >
+                            {g.jabatan || 'Guru Mapel'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                              g.status === 'Aktif'
+                                ? 'bg-emerald-500/15 text-emerald-700'
+                                : 'bg-amber-500/15 text-amber-700'
+                            }`}
+                          >
+                            {g.status}
+                          </span>
+                        </td>
+                        {editable && (
+                          <td className="py-2.5 px-4 text-right space-x-1 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(g)}
+                              className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 text-sky-700 text-xs font-bold hover:bg-sky-500/25 cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleting(g)}
+                              className="px-2.5 py-1.5 rounded-xl bg-rose-500/15 text-rose-600 text-xs font-bold hover:bg-rose-500/25 cursor-pointer"
+                            >
+                              Hapus
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </div>
 
       <Modal
@@ -240,50 +326,63 @@ export function GuruPage() {
       >
         <form onSubmit={(e) => void handleSubmit(e)} className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-bold text-[#6E6D86] mb-1">Nama Lengkap *</label>
+            <label htmlFor="guru-nama" className="block text-xs font-bold mb-1" style={{ color: 'var(--ink-muted)' }}>
+              Nama Lengkap *
+            </label>
             <input
+              id="guru-nama"
               required
               value={form.nama}
               onChange={(e) => setForm({ ...form, nama: e.target.value })}
-              className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm outline-none focus:ring-2 focus:ring-[#846EDE]/40"
+              className="glass-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-[#6E6D86] mb-1">NIP</label>
+              <label htmlFor="guru-nip" className="block text-xs font-bold mb-1" style={{ color: 'var(--ink-muted)' }}>
+                NIP
+              </label>
               <input
+                id="guru-nip"
                 value={form.nip}
                 onChange={(e) => setForm({ ...form, nip: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm font-mono outline-none"
+                className="glass-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-mono tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#6E6D86] mb-1">
+              <label htmlFor="guru-mapel" className="block text-xs font-bold mb-1" style={{ color: 'var(--ink-muted)' }}>
                 Mata Pelajaran *
               </label>
               <input
+                id="guru-mapel"
                 required
                 value={form.mapel}
                 onChange={(e) => setForm({ ...form, mapel: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm outline-none"
+                className="glass-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
               />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-[#6E6D86] mb-1">Jabatan</label>
+              <label htmlFor="guru-jabatan" className="block text-xs font-bold mb-1" style={{ color: 'var(--ink-muted)' }}>
+                Jabatan
+              </label>
               <input
+                id="guru-jabatan"
                 value={form.jabatan}
                 onChange={(e) => setForm({ ...form, jabatan: e.target.value })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm outline-none"
+                className="glass-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#6E6D86] mb-1">Status</label>
+              <label htmlFor="guru-status" className="block text-xs font-bold mb-1" style={{ color: 'var(--ink-muted)' }}>
+                Status
+              </label>
               <select
+                id="guru-status"
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value as StatusGuru })}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm outline-none"
+                className="glass-input w-full px-3.5 py-2.5 rounded-2xl text-sm"
               >
                 <option value="Aktif">Aktif</option>
                 <option value="Cuti">Cuti</option>
@@ -293,27 +392,31 @@ export function GuruPage() {
             </div>
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#6E6D86] mb-1">No. HP</label>
+            <label htmlFor="guru-hp" className="block text-xs font-bold mb-1" style={{ color: 'var(--ink-muted)' }}>
+              No. HP
+            </label>
             <input
+              id="guru-hp"
+              type="tel"
               value={form.no_hp}
               onChange={(e) => setForm({ ...form, no_hp: e.target.value })}
-              className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F4FA] text-sm font-mono outline-none"
+              className="glass-input w-full px-3.5 py-2.5 rounded-2xl text-sm font-mono tabular-nums"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="px-5 py-2.5 rounded-full bg-[#F3F4FA] text-[#6E6D86] text-xs font-bold"
+              className="glass-pill px-5 py-2.5 rounded-full text-xs font-bold cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2.5 rounded-full bg-[#846EDE] hover:bg-[#6D58C8] text-white text-xs font-bold shadow-md disabled:opacity-60"
+              className="btn-brand px-5 py-2.5 rounded-full text-xs font-bold shadow-sm disabled:opacity-60 cursor-pointer"
             >
-              {saving ? 'Menyimpan...' : 'Simpan'}
+              {saving ? 'Menyimpan…' : 'Simpan'}
             </button>
           </div>
         </form>

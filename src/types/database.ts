@@ -11,6 +11,7 @@ export type MenuKey =
   | 'siswa'
   | 'guru'
   | 'kelas'
+  | 'wali_kelas'
   | 'jadwal'
   | 'absensi'
   | 'jurnal'
@@ -33,6 +34,7 @@ export type EditableModule =
   | 'nilai'
   | 'kesiswaan'
   | 'pengumuman'
+  | 'kalender_pendidikan'
   | 'pengguna'
   | 'pengaturan';
 
@@ -49,6 +51,12 @@ export type StatusJurnalGuru = 'Hadir' | 'Izin' | 'Sakit' | 'Tugas Luar' | 'Diga
 export type StatusVerifikasi = 'Menunggu' | 'Terverifikasi' | 'Ditolak';
 export type JenisKesiswaan = 'Prestasi' | 'Pelanggaran';
 export type KategoriPengumuman = 'Akademik' | 'Ujian' | 'Rapat' | 'Libur' | 'Umum';
+export type WarnaKalender = 'hijau' | 'kuning' | 'merah' | 'biru';
+export type KategoriKalender =
+  | 'Kegiatan Madrasah'
+  | 'Ujian / PTS / PAS'
+  | 'Hari Libur'
+  | 'Rapat / Agenda Guru';
 
 export interface Pengaturan {
   id: number;
@@ -229,6 +237,19 @@ export interface Pengumuman {
   updated_at?: string;
 }
 
+export interface KalenderPendidikan {
+  id: number;
+  tanggal_mulai: string;
+  tanggal_selesai: string;
+  judul: string;
+  kategori: KategoriKalender | string;
+  warna: WarnaKalender;
+  keterangan: string;
+  created_by?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface AcademicDataState {
   pengaturan: Pengaturan;
   pengguna: Pengguna[];
@@ -242,6 +263,7 @@ export interface AcademicDataState {
   nilai: Nilai[];
   kesiswaan: Kesiswaan[];
   pengumuman: Pengumuman[];
+  kalender_pendidikan: KalenderPendidikan[];
 }
 
 export type DomainTable =
@@ -256,4 +278,5 @@ export type DomainTable =
   | 'absensi_guru'
   | 'nilai'
   | 'kesiswaan'
-  | 'pengumuman';
+  | 'pengumuman'
+  | 'kalender_pendidikan';

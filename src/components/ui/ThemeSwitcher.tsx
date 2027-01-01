@@ -89,8 +89,8 @@ export function ThemeSwitcher({ variant = 'header' }: ThemeSwitcherProps) {
               <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} />
               Pilih Tema Tampilan
             </span>
-            <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-soft)' }}>
-              4 Tema
+            <span className="text-[10px] font-bold uppercase tracking-wider tabular-nums" style={{ color: 'var(--ink-soft)' }}>
+              {themes.length} Tema
             </span>
           </div>
 

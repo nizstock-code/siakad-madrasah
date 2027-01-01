@@ -178,6 +178,7 @@ export function PengaturanPage() {
     { name: 'nilai', count: data.nilai.length },
     { name: 'kesiswaan', count: data.kesiswaan.length },
     { name: 'pengumuman', count: data.pengumuman.length },
+    { name: 'kalender_pendidikan', count: data.kalender_pendidikan.length },
     { name: 'pengguna', count: data.pengguna.length },
     { name: 'pengaturan', count: 1 },
   ];

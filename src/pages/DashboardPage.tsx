@@ -34,6 +34,7 @@ import {
   parseJamRange,
 } from '../lib/scheduleUtils';
 import type { MenuKey } from '../types/database';
+import { KalenderPendidikanWidget } from '../components/ui/KalenderPendidikanWidget';
 import { KpiCard } from '../components/ui/KpiCard';
 import { RaporModal } from '../components/ui/RaporModal';
 
@@ -807,11 +808,11 @@ export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPa
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => onNavigate('absensi')} className="btn-brand px-4 py-2 rounded-full text-xs font-bold cursor-pointer">
-              Input Absensi Kelas
+            <button type="button" onClick={() => onNavigate('wali_kelas')} className="btn-brand px-4 py-2 rounded-full text-xs font-bold cursor-pointer">
+              Rekap Kelas Binaan
             </button>
-            <button type="button" onClick={() => onNavigate('nilai')} className="glass-pill px-4 py-2 rounded-full text-xs font-bold cursor-pointer">
-              Nilai & Catatan Wali
+            <button type="button" onClick={() => onNavigate('absensi')} className="glass-pill px-4 py-2 rounded-full text-xs font-bold cursor-pointer">
+              Input Absensi Kelas
             </button>
             <button type="button" onClick={() => onNavigate('rekap')} className="glass-pill px-4 py-2 rounded-full text-xs font-bold cursor-pointer">
               Cetak Rapor
@@ -1357,6 +1358,9 @@ export function DashboardPage({ onNavigate, onOpenJurnalForJadwal }: DashboardPa
           </section>
         </>
       )}
+
+      {/* Kalender Pendidikan Penuh Per Bulan (Tampil untuk Semua Role) */}
+      <KalenderPendidikanWidget />
 
       <RaporModal siswaId={raporSiswaId} onClose={() => setRaporSiswaId(null)} />
     </div>

@@ -13,6 +13,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { SiswaPage } from './pages/SiswaPage';
 import { GuruPage } from './pages/GuruPage';
 import { KelasPage } from './pages/KelasPage';
+import { WaliKelasPage } from './pages/WaliKelasPage';
 import { JadwalPage } from './pages/JadwalPage';
 import { AbsensiPage } from './pages/AbsensiPage';
 import { JurnalPage } from './pages/JurnalPage';
@@ -62,6 +63,8 @@ function AuthenticatedWorkspace() {
         return <GuruPage />;
       case 'kelas':
         return <KelasPage />;
+      case 'wali_kelas':
+        return <WaliKelasPage />;
       case 'jadwal':
         return <JadwalPage onSelectJadwalForJurnal={handleOpenJurnalForJadwal} />;
       case 'absensi':

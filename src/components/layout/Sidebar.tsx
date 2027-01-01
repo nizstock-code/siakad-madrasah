@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   Award,
   BookOpen,
+  BookUser,
   CalendarDays,
   ClipboardCheck,
   FileSpreadsheet,
@@ -38,6 +39,7 @@ const ICON_MAP: Record<MenuDef['icon'], LucideIcon> = {
   users: Users,
   'graduation-cap': GraduationCap,
   school: School,
+  'book-user': BookUser,
   'calendar-days': CalendarDays,
   'clipboard-check': ClipboardCheck,
   'book-open': BookOpen,
@@ -51,12 +53,13 @@ const ICON_MAP: Record<MenuDef['icon'], LucideIcon> = {
 };
 
 const ICON_ACCENTS: Record<MenuKey, string> = {
-  dashboard: '#8B5CF6',
+  dashboard: '#10B981',
   siswa: '#6366F1',
   guru: '#F43F5E',
   jadwal: '#06B6D4',
   absensi: '#10B981',
-  jurnal: '#8B5CF6',
+  wali_kelas: '#10B981',
+  jurnal: '#059669',
   absensi_guru: '#0EA5E9',
   nilai: '#A855F7',
   kelas: '#F59E0B',
