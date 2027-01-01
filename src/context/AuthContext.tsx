@@ -250,8 +250,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
       }
       setAuthError(null);
+      const rawIdentifier = email.trim().toLowerCase();
+      const authEmail = rawIdentifier.includes('@')
+        ? rawIdentifier
+        : `${rawIdentifier}@manista.sch.id`;
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
+        email: authEmail,
         password,
       });
       if (error) {

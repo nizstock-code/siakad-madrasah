@@ -8,7 +8,7 @@ interface ThemeSwitcherProps {
 }
 
 export function ThemeSwitcher({ variant = 'header' }: ThemeSwitcherProps) {
-  const { theme, themeMeta, themes, setTheme } = useTheme();
+  const { theme, themeMeta, themes, setTheme, allowUserThemeSwitch } = useTheme();
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
@@ -29,6 +29,8 @@ export function ThemeSwitcher({ variant = 'header' }: ThemeSwitcherProps) {
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [open]);
+
+  if (!allowUserThemeSwitch) return null;
 
   const handleSelect = (id: ThemeId) => {
     setTheme(id);

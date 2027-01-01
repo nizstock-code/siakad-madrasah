@@ -147,7 +147,7 @@ export function RaporModal({ siswaId, initialSemester, onClose }: RaporModalProp
           {/* Kop Resmi Madrasah */}
           <header className="flex items-center gap-4 pb-3.5 border-b-[4px] border-double border-slate-900">
             <MadrasahLogo
-              logoUrl={data.pengaturan.logo_url}
+              logoUrl={data.pengaturan.logo_utama_url || data.pengaturan.logo_url}
               alt={`Logo ${data.pengaturan.nama_madrasah}`}
               sizeClass="w-16 h-16 sm:w-20 sm:h-20"
               roundedClass="rounded-lg"

@@ -58,12 +58,23 @@ export type KategoriKalender =
   | 'Hari Libur'
   | 'Rapat / Agenda Guru';
 
+export type ThemeId = 'classic-madrasah' | 'liquid-glass' | 'dark-glass';
+
 export interface Pengaturan {
   id: number;
   nama_madrasah: string;
   nsm: string;
   npsn: string;
   logo_url: string;
+  logo_login_url: string;
+  logo_utama_url: string;
+  favicon_url: string;
+  tema_default: ThemeId;
+  izinkan_ganti_tema: boolean;
+  app_title: string;
+  app_header_name: string;
+  login_subtitle: string;
+  login_watermark: string;
   tahun_ajaran: string;
   semester_aktif: Semester;
   nama_kepala: string;

@@ -7,11 +7,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { normalizePengaturan } from '../lib/branding';
 import { DEFAULT_PENGATURAN, getPrimaryRole, normalizeRoles } from '../lib/constants';
 import { loadDemoData, saveDemoData } from '../lib/demoStore';
 import { calcNilaiAkhir, calcNilaiRdm, getNowWibTimeString, getTodayISO } from '../lib/format';
 import { requireSupabase, supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
+import { useTheme } from './ThemeContext';
 import { useToast } from './ToastContext';
 import type {
   AcademicDataState,
@@ -146,6 +148,7 @@ function nextId(rows: Array<{ id?: number | string }>): number {
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const { profile, realProfile, authUser, effectiveRoles, isDemoMode, refreshProfile } = useAuth();
+  const { applyBranding } = useTheme();
   const { showToast } = useToast();
   const [data, setData] = useState<AcademicDataState>(INITIAL_DATA);
   const [isFetching, setIsFetching] = useState(false);
@@ -158,7 +161,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (!activeAuthId) return;
 
     if (isDemoMode) {
-      setData(loadDemoData());
+      const demo = loadDemoData();
+      const normalized = normalizePengaturan(demo.pengaturan);
+      setData({ ...demo, pengaturan: normalized });
+      applyBranding(normalized);
       setLastError(null);
       return;
     }
@@ -212,6 +218,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (penggunaRes.error) errors.push(`pengguna: ${penggunaRes.error.message}`);
       if (kalenderRes.error) errors.push(`kalender_pendidikan: ${kalenderRes.error.message}`);
 
+      const normalizedPengaturan = normalizePengaturan(
+        (pengaturanRes.data as Partial<Pengaturan> | null) ?? DEFAULT_PENGATURAN
+      );
+
       setData({
         kelas: (kelasRes.data ?? []) as AcademicDataState['kelas'],
         siswa: (siswaRes.data ?? []) as AcademicDataState['siswa'],
@@ -223,10 +233,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
         nilai: (nilaiRes.data ?? []) as AcademicDataState['nilai'],
         pengumuman: (pengumumanRes.data ?? []) as AcademicDataState['pengumuman'],
         kesiswaan: (kesiswaanRes.data ?? []) as AcademicDataState['kesiswaan'],
-        pengaturan: (pengaturanRes.data as Pengaturan | null) ?? DEFAULT_PENGATURAN,
+        pengaturan: normalizedPengaturan,
         pengguna: normalizePenggunaList(penggunaRes.data ?? []),
         kalender_pendidikan: (kalenderRes.data ?? []) as AcademicDataState['kalender_pendidikan'],
       });
+      applyBranding(normalizedPengaturan);
 
       if (errors.length > 0) {
         const msg = `Sebagian tabel gagal dimuat: ${errors.join('; ')}`;
@@ -240,7 +251,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsFetching(false);
     }
-  }, [activeAuthId, isDemoMode, showToast]);
+  }, [activeAuthId, isDemoMode, showToast, applyBranding]);
 
   useEffect(() => {
     if (activeAuthId) {
@@ -535,25 +546,56 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const savePengaturan = useCallback(
     async (payload: Omit<Pengaturan, 'id' | 'created_at' | 'updated_at'>) => {
+      const logoUtama = (payload.logo_utama_url ?? payload.logo_url ?? '').trim();
+      const normalized = normalizePengaturan({
+        ...payload,
+        logo_url: logoUtama,
+        logo_utama_url: logoUtama,
+      });
+
+      const dbPayload: Omit<Pengaturan, 'created_at' | 'updated_at'> = {
+        id: 1,
+        nama_madrasah: normalized.nama_madrasah,
+        nsm: normalized.nsm,
+        npsn: normalized.npsn,
+        logo_url: normalized.logo_utama_url,
+        logo_login_url: normalized.logo_login_url,
+        logo_utama_url: normalized.logo_utama_url,
+        favicon_url: normalized.favicon_url,
+        tema_default: normalized.tema_default,
+        izinkan_ganti_tema: normalized.izinkan_ganti_tema,
+        app_title: normalized.app_title,
+        app_header_name: normalized.app_header_name,
+        login_subtitle: normalized.login_subtitle,
+        login_watermark: normalized.login_watermark,
+        tahun_ajaran: normalized.tahun_ajaran,
+        semester_aktif: normalized.semester_aktif,
+        nama_kepala: normalized.nama_kepala,
+        nip_kepala: normalized.nip_kepala,
+        alamat: normalized.alamat,
+      };
+
       if (isDemoMode) {
         mutateDemo((prev) => ({
           ...prev,
-          pengaturan: { ...prev.pengaturan, ...payload, id: 1 },
+          pengaturan: { ...prev.pengaturan, ...dbPayload, id: 1 },
         }));
+        applyBranding(normalized);
         return;
       }
 
       const client = requireSupabase();
       setIsFetching(true);
       try {
-        const { error } = await client.from('pengaturan').upsert({ id: 1, ...payload });
+        const { error } = await client.from('pengaturan').upsert(dbPayload);
         if (error) throw error;
+        applyBranding(normalized);
         await refreshAll();
       } finally {
         setIsFetching(false);
       }
     },
-    [isDemoMode, mutateDemo, refreshAll]
+    [isDemoMode, mutateDemo, refreshAll, applyBranding]
   );
 
   const upsertAbsensiBatch = useCallback(

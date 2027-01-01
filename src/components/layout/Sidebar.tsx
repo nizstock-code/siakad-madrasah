@@ -131,7 +131,7 @@ export function Sidebar({
         {/* Brand Header */}
         <div className="flex items-center gap-3 px-1.5 pt-1">
           <MadrasahLogo
-            logoUrl={data.pengaturan.logo_url}
+            logoUrl={data.pengaturan.logo_utama_url || data.pengaturan.logo_url}
             alt={`Logo ${data.pengaturan.nama_madrasah}`}
             sizeClass="w-10 h-10"
             roundedClass="rounded-2xl"
@@ -139,10 +139,10 @@ export function Sidebar({
           />
           <div className="min-w-0">
             <div
-              className="text-[15px] font-extrabold tracking-tight leading-tight"
+              className="text-[15px] font-extrabold tracking-tight leading-tight truncate"
               style={{ color: 'var(--sidebar-text)' }}
             >
-              SIAKAD MA
+              {data.pengaturan.app_header_name || 'SIAKAD MANISTA'}
             </div>
             <div
               className="text-[11px] font-semibold truncate"

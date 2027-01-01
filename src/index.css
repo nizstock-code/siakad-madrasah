@@ -688,6 +688,143 @@ dialog.app-dialog::backdrop {
   -webkit-backdrop-filter: blur(8px);
 }
 
+/* ============================================================================
+   HALAMAN LOGIN — LIQUID GLASS & SPLIT-SCREEN GLASSMORPHISM
+   ============================================================================ */
+
+:root,
+[data-theme="classic-madrasah"] {
+  --login-bg:
+    radial-gradient(circle at 14% 18%, rgba(16, 185, 129, 0.28) 0%, transparent 46%),
+    radial-gradient(circle at 86% 16%, rgba(217, 179, 108, 0.30) 0%, transparent 44%),
+    radial-gradient(circle at 72% 86%, rgba(15, 118, 110, 0.24) 0%, transparent 48%),
+    linear-gradient(145deg, #ecf5ef 0%, #f8f2e4 50%, #dfeee6 100%);
+  --login-card-bg: rgba(255, 253, 248, 0.68);
+  --login-card-border: rgba(255, 255, 255, 0.55);
+  --login-panel-bg: linear-gradient(155deg, rgba(11, 82, 77, 0.94) 0%, rgba(15, 118, 110, 0.90) 56%, rgba(5, 120, 87, 0.88) 100%);
+  --login-panel-accent: rgba(253, 230, 138, 0.22);
+  --login-input-bg: rgba(255, 255, 255, 0.58);
+  --login-input-border: rgba(15, 118, 110, 0.22);
+  --login-input-focus: rgba(15, 118, 110, 0.45);
+  --login-btn-bg: linear-gradient(135deg, #0f766e 0%, #059669 100%);
+  --login-btn-shadow: 0 14px 28px -8px rgba(15, 118, 110, 0.48);
+  --login-badge-bg: rgba(255, 255, 255, 0.14);
+  --login-badge-border: rgba(255, 255, 255, 0.28);
+  --login-shadow: 0 28px 64px -20px rgba(11, 66, 56, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+[data-theme="liquid-glass"] {
+  --login-bg:
+    radial-gradient(circle at 12% 16%, rgba(167, 139, 250, 0.45) 0%, transparent 46%),
+    radial-gradient(circle at 86% 14%, rgba(103, 232, 249, 0.38) 0%, transparent 44%),
+    radial-gradient(circle at 74% 86%, rgba(244, 114, 182, 0.32) 0%, transparent 46%),
+    linear-gradient(135deg, #eceeff 0%, #f5edff 50%, #e4f5fc 100%);
+  --login-card-bg: rgba(255, 255, 255, 0.58);
+  --login-card-border: rgba(255, 255, 255, 0.65);
+  --login-panel-bg: linear-gradient(155deg, rgba(95, 63, 212, 0.90) 0%, rgba(124, 92, 240, 0.86) 54%, rgba(6, 182, 212, 0.84) 100%);
+  --login-panel-accent: rgba(244, 114, 182, 0.28);
+  --login-input-bg: rgba(255, 255, 255, 0.56);
+  --login-input-border: rgba(124, 92, 240, 0.22);
+  --login-input-focus: rgba(124, 92, 240, 0.46);
+  --login-btn-bg: linear-gradient(135deg, #7c5cf0 0%, #06b6d4 100%);
+  --login-btn-shadow: 0 14px 30px -8px rgba(124, 92, 240, 0.48);
+  --login-badge-bg: rgba(255, 255, 255, 0.18);
+  --login-badge-border: rgba(255, 255, 255, 0.32);
+  --login-shadow: 0 28px 64px -18px rgba(79, 70, 229, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+}
+
+[data-theme="dark-glass"] {
+  --login-bg:
+    radial-gradient(circle at 14% 16%, rgba(139, 92, 246, 0.36) 0%, transparent 45%),
+    radial-gradient(circle at 86% 14%, rgba(34, 211, 238, 0.26) 0%, transparent 44%),
+    radial-gradient(circle at 72% 86%, rgba(236, 72, 153, 0.22) 0%, transparent 48%),
+    linear-gradient(145deg, #060a18 0%, #0f1734 52%, #081524 100%);
+  --login-card-bg: rgba(18, 25, 52, 0.56);
+  --login-card-border: rgba(255, 255, 255, 0.16);
+  --login-panel-bg: linear-gradient(155deg, rgba(15, 23, 48, 0.88) 0%, rgba(46, 33, 94, 0.86) 54%, rgba(12, 74, 110, 0.84) 100%);
+  --login-panel-accent: rgba(34, 211, 238, 0.22);
+  --login-input-bg: rgba(15, 23, 42, 0.55);
+  --login-input-border: rgba(148, 163, 255, 0.24);
+  --login-input-focus: rgba(56, 189, 248, 0.55);
+  --login-btn-bg: linear-gradient(135deg, #8b5cf6 0%, #06b6d4 100%);
+  --login-btn-shadow: 0 14px 30px -8px rgba(56, 189, 248, 0.45);
+  --login-badge-bg: rgba(255, 255, 255, 0.08);
+  --login-badge-border: rgba(255, 255, 255, 0.18);
+  --login-shadow: 0 28px 68px -18px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.login-page-bg {
+  background-color: var(--app-bg);
+  background-image: var(--login-bg);
+}
+
+.login-glass-card {
+  background: var(--login-card-bg);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: var(--login-shadow);
+}
+
+[data-theme="dark-glass"] .login-glass-card {
+  border-color: var(--login-card-border);
+}
+
+.login-split-brand {
+  background: var(--login-panel-bg);
+}
+
+.login-glass-input {
+  background: var(--login-input-bg);
+  border: 1px solid var(--login-input-border);
+  color: var(--ink);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.login-glass-input::placeholder {
+  color: var(--ink-soft);
+}
+
+.login-glass-input:focus {
+  outline: none;
+  border-color: var(--login-input-focus);
+  box-shadow: 0 0 0 3px var(--brand-glow);
+  background: var(--surface-strong);
+}
+
+.login-btn-primary {
+  background: var(--login-btn-bg);
+  color: #ffffff;
+  box-shadow: var(--login-btn-shadow);
+  transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease;
+}
+
+.login-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.login-btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.login-btn-primary:focus-visible {
+  outline: none;
+  box-shadow: var(--login-btn-shadow), 0 0 0 3px var(--brand-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-orb {
+    animation: none !important;
+  }
+  .login-btn-primary,
+  .login-glass-input {
+    transition: none !important;
+  }
+}
+
 /* Print Styles — selalu bersih putih & teks gelap apa pun tema aktifnya */
 @media print {
   :root,

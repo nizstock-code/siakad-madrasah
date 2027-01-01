@@ -123,7 +123,7 @@ export function AppHeader({
 
         <div className="lg:hidden flex items-center gap-2.5 min-w-0">
           <MadrasahLogo
-            logoUrl={data.pengaturan.logo_url}
+            logoUrl={data.pengaturan.logo_utama_url || data.pengaturan.logo_url}
             alt={`Logo ${data.pengaturan.nama_madrasah}`}
             sizeClass="w-8 h-8"
             roundedClass="rounded-xl"

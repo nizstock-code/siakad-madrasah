@@ -168,10 +168,17 @@ export function loadDemoData(): AcademicDataState {
     }
     const parsed = JSON.parse(raw) as Partial<AcademicDataState>;
     const seed = buildDemoSeed();
+    const mergedPengaturan = {
+      ...seed.pengaturan,
+      ...(parsed.pengaturan ?? {}),
+    };
+    if (!mergedPengaturan.logo_utama_url && mergedPengaturan.logo_url) {
+      mergedPengaturan.logo_utama_url = mergedPengaturan.logo_url;
+    }
     return {
       ...seed,
       ...parsed,
-      pengaturan: parsed.pengaturan ?? seed.pengaturan,
+      pengaturan: mergedPengaturan,
       jurnal_mengajar: parsed.jurnal_mengajar ?? seed.jurnal_mengajar,
       absensi_guru: parsed.absensi_guru ?? seed.absensi_guru,
       kalender_pendidikan: parsed.kalender_pendidikan ?? seed.kalender_pendidikan,
