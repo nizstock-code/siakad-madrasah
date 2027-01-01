@@ -689,138 +689,328 @@ dialog.app-dialog::backdrop {
 }
 
 /* ============================================================================
-   HALAMAN LOGIN — LIQUID GLASS & SPLIT-SCREEN GLASSMORPHISM
+   HALAMAN LOGIN — APPLE LIQUID GLASS / ENTERPRISE SAAS
    ============================================================================ */
 
 :root,
 [data-theme="classic-madrasah"] {
   --login-bg:
-    radial-gradient(circle at 14% 18%, rgba(16, 185, 129, 0.28) 0%, transparent 46%),
-    radial-gradient(circle at 86% 16%, rgba(217, 179, 108, 0.30) 0%, transparent 44%),
-    radial-gradient(circle at 72% 86%, rgba(15, 118, 110, 0.24) 0%, transparent 48%),
-    linear-gradient(145deg, #ecf5ef 0%, #f8f2e4 50%, #dfeee6 100%);
-  --login-card-bg: rgba(255, 253, 248, 0.68);
-  --login-card-border: rgba(255, 255, 255, 0.55);
-  --login-panel-bg: linear-gradient(155deg, rgba(11, 82, 77, 0.94) 0%, rgba(15, 118, 110, 0.90) 56%, rgba(5, 120, 87, 0.88) 100%);
-  --login-panel-accent: rgba(253, 230, 138, 0.22);
-  --login-input-bg: rgba(255, 255, 255, 0.58);
-  --login-input-border: rgba(15, 118, 110, 0.22);
-  --login-input-focus: rgba(15, 118, 110, 0.45);
-  --login-btn-bg: linear-gradient(135deg, #0f766e 0%, #059669 100%);
-  --login-btn-shadow: 0 14px 28px -8px rgba(15, 118, 110, 0.48);
-  --login-badge-bg: rgba(255, 255, 255, 0.14);
-  --login-badge-border: rgba(255, 255, 255, 0.28);
-  --login-shadow: 0 28px 64px -20px rgba(11, 66, 56, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    radial-gradient(ellipse 80% 60% at 15% 15%, rgba(16, 185, 129, 0.34) 0%, transparent 62%),
+    radial-gradient(ellipse 70% 55% at 88% 12%, rgba(217, 165, 62, 0.30) 0%, transparent 60%),
+    radial-gradient(ellipse 75% 60% at 80% 88%, rgba(13, 148, 136, 0.32) 0%, transparent 62%),
+    radial-gradient(ellipse 65% 50% at 12% 85%, rgba(5, 150, 105, 0.24) 0%, transparent 60%),
+    linear-gradient(145deg, #041f1c 0%, #07332d 42%, #0a4239 74%, #041e1a 100%);
+  --login-orb-1: rgba(16, 185, 129, 0.52);
+  --login-orb-2: rgba(234, 179, 8, 0.42);
+  --login-orb-3: rgba(20, 184, 166, 0.44);
+  --login-orb-4: rgba(52, 211, 153, 0.32);
+
+  --login-ink: #ffffff;
+  --login-ink-muted: rgba(226, 245, 238, 0.84);
+  --login-ink-soft: rgba(195, 232, 220, 0.68);
+  --login-accent: #6ee7b7;
+  --login-accent-gold: #fcd34d;
+
+  --login-card-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%);
+  --login-card-border: rgba(255, 255, 255, 0.32);
+  --login-card-shadow:
+    0 25px 60px -15px rgba(0, 0, 0, 0.42),
+    inset 0 1px 1px rgba(255, 255, 255, 0.44),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08);
+  --login-tile-bg: linear-gradient(150deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
+  --login-tile-border: rgba(255, 255, 255, 0.24);
+  --login-pill-bg: rgba(255, 255, 255, 0.12);
+  --login-pill-border: rgba(255, 255, 255, 0.26);
+
+  --login-input-bg: rgba(0, 0, 0, 0.22);
+  --login-input-bg-focus: rgba(0, 0, 0, 0.30);
+  --login-input-border: rgba(255, 255, 255, 0.24);
+  --login-input-border-focus: rgba(255, 255, 255, 0.62);
+  --login-input-ring: rgba(110, 231, 183, 0.55);
+
+  --login-cta-bg: linear-gradient(135deg, #10b981 0%, #0d9488 55%, #d99b26 100%);
+  --login-cta-shadow:
+    0 12px 28px -8px rgba(2, 44, 34, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+  --login-divider: rgba(255, 255, 255, 0.16);
+  --login-geo-color: #ffffff;
 }
 
 [data-theme="liquid-glass"] {
   --login-bg:
-    radial-gradient(circle at 12% 16%, rgba(167, 139, 250, 0.45) 0%, transparent 46%),
-    radial-gradient(circle at 86% 14%, rgba(103, 232, 249, 0.38) 0%, transparent 44%),
-    radial-gradient(circle at 74% 86%, rgba(244, 114, 182, 0.32) 0%, transparent 46%),
-    linear-gradient(135deg, #eceeff 0%, #f5edff 50%, #e4f5fc 100%);
-  --login-card-bg: rgba(255, 255, 255, 0.58);
-  --login-card-border: rgba(255, 255, 255, 0.65);
-  --login-panel-bg: linear-gradient(155deg, rgba(95, 63, 212, 0.90) 0%, rgba(124, 92, 240, 0.86) 54%, rgba(6, 182, 212, 0.84) 100%);
-  --login-panel-accent: rgba(244, 114, 182, 0.28);
-  --login-input-bg: rgba(255, 255, 255, 0.56);
-  --login-input-border: rgba(124, 92, 240, 0.22);
-  --login-input-focus: rgba(124, 92, 240, 0.46);
-  --login-btn-bg: linear-gradient(135deg, #7c5cf0 0%, #06b6d4 100%);
-  --login-btn-shadow: 0 14px 30px -8px rgba(124, 92, 240, 0.48);
-  --login-badge-bg: rgba(255, 255, 255, 0.18);
-  --login-badge-border: rgba(255, 255, 255, 0.32);
-  --login-shadow: 0 28px 64px -18px rgba(79, 70, 229, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+    radial-gradient(ellipse 80% 60% at 12% 14%, rgba(167, 139, 250, 0.62) 0%, transparent 60%),
+    radial-gradient(ellipse 70% 55% at 88% 12%, rgba(56, 189, 248, 0.55) 0%, transparent 60%),
+    radial-gradient(ellipse 75% 60% at 78% 88%, rgba(244, 114, 182, 0.48) 0%, transparent 62%),
+    radial-gradient(ellipse 65% 50% at 18% 85%, rgba(129, 140, 248, 0.48) 0%, transparent 60%),
+    linear-gradient(135deg, #e0e7ff 0%, #f3e8ff 46%, #d8f3ff 100%);
+  --login-orb-1: rgba(139, 92, 246, 0.55);
+  --login-orb-2: rgba(14, 165, 233, 0.48);
+  --login-orb-3: rgba(236, 72, 153, 0.42);
+  --login-orb-4: rgba(99, 102, 241, 0.40);
+
+  --login-ink: #1e1b4b;
+  --login-ink-muted: #474470;
+  --login-ink-soft: #63608d;
+  --login-accent: #5b3fd6;
+  --login-accent-gold: #0284c7;
+
+  --login-card-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.28) 100%);
+  --login-card-border: rgba(255, 255, 255, 0.72);
+  --login-card-shadow:
+    0 25px 60px -15px rgba(79, 70, 229, 0.26),
+    inset 0 1px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 1px rgba(124, 92, 240, 0.12);
+  --login-tile-bg: linear-gradient(150deg, rgba(255, 255, 255, 0.54) 0%, rgba(255, 255, 255, 0.30) 100%);
+  --login-tile-border: rgba(255, 255, 255, 0.72);
+  --login-pill-bg: rgba(255, 255, 255, 0.55);
+  --login-pill-border: rgba(255, 255, 255, 0.8);
+
+  --login-input-bg: rgba(255, 255, 255, 0.55);
+  --login-input-bg-focus: rgba(255, 255, 255, 0.82);
+  --login-input-border: rgba(99, 102, 241, 0.24);
+  --login-input-border-focus: rgba(124, 92, 240, 0.65);
+  --login-input-ring: rgba(124, 92, 240, 0.34);
+
+  --login-cta-bg: linear-gradient(135deg, #7c5cf0 0%, #6366f1 52%, #06b6d4 100%);
+  --login-cta-shadow:
+    0 12px 28px -8px rgba(99, 102, 241, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48);
+  --login-divider: rgba(99, 102, 241, 0.18);
+  --login-geo-color: #4f46e5;
 }
 
 [data-theme="dark-glass"] {
   --login-bg:
-    radial-gradient(circle at 14% 16%, rgba(139, 92, 246, 0.36) 0%, transparent 45%),
-    radial-gradient(circle at 86% 14%, rgba(34, 211, 238, 0.26) 0%, transparent 44%),
-    radial-gradient(circle at 72% 86%, rgba(236, 72, 153, 0.22) 0%, transparent 48%),
-    linear-gradient(145deg, #060a18 0%, #0f1734 52%, #081524 100%);
-  --login-card-bg: rgba(18, 25, 52, 0.56);
-  --login-card-border: rgba(255, 255, 255, 0.16);
-  --login-panel-bg: linear-gradient(155deg, rgba(15, 23, 48, 0.88) 0%, rgba(46, 33, 94, 0.86) 54%, rgba(12, 74, 110, 0.84) 100%);
-  --login-panel-accent: rgba(34, 211, 238, 0.22);
-  --login-input-bg: rgba(15, 23, 42, 0.55);
+    radial-gradient(ellipse 80% 60% at 15% 15%, rgba(139, 92, 246, 0.40) 0%, transparent 60%),
+    radial-gradient(ellipse 70% 55% at 88% 12%, rgba(34, 211, 238, 0.32) 0%, transparent 60%),
+    radial-gradient(ellipse 75% 60% at 78% 88%, rgba(236, 72, 153, 0.26) 0%, transparent 62%),
+    radial-gradient(ellipse 65% 50% at 12% 85%, rgba(59, 130, 246, 0.28) 0%, transparent 60%),
+    linear-gradient(145deg, #030712 0%, #0d1330 46%, #061529 100%);
+  --login-orb-1: rgba(139, 92, 246, 0.48);
+  --login-orb-2: rgba(34, 211, 238, 0.40);
+  --login-orb-3: rgba(236, 72, 153, 0.34);
+  --login-orb-4: rgba(59, 130, 246, 0.36);
+
+  --login-ink: #f8fafc;
+  --login-ink-muted: rgba(203, 213, 225, 0.84);
+  --login-ink-soft: rgba(148, 163, 184, 0.72);
+  --login-accent: #67e8f9;
+  --login-accent-gold: #c4b5fd;
+
+  --login-card-bg: linear-gradient(160deg, rgba(15, 23, 42, 0.56) 0%, rgba(15, 23, 42, 0.34) 100%);
+  --login-card-border: rgba(255, 255, 255, 0.20);
+  --login-card-shadow:
+    0 25px 65px -15px rgba(0, 0, 0, 0.68),
+    inset 0 1px 1px rgba(255, 255, 255, 0.28),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.06);
+  --login-tile-bg: linear-gradient(150deg, rgba(30, 41, 82, 0.44) 0%, rgba(15, 23, 42, 0.28) 100%);
+  --login-tile-border: rgba(255, 255, 255, 0.16);
+  --login-pill-bg: rgba(255, 255, 255, 0.08);
+  --login-pill-border: rgba(255, 255, 255, 0.18);
+
+  --login-input-bg: rgba(2, 6, 23, 0.38);
+  --login-input-bg-focus: rgba(2, 6, 23, 0.54);
   --login-input-border: rgba(148, 163, 255, 0.24);
-  --login-input-focus: rgba(56, 189, 248, 0.55);
-  --login-btn-bg: linear-gradient(135deg, #8b5cf6 0%, #06b6d4 100%);
-  --login-btn-shadow: 0 14px 30px -8px rgba(56, 189, 248, 0.45);
-  --login-badge-bg: rgba(255, 255, 255, 0.08);
-  --login-badge-border: rgba(255, 255, 255, 0.18);
-  --login-shadow: 0 28px 68px -18px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --login-input-border-focus: rgba(103, 232, 249, 0.68);
+  --login-input-ring: rgba(56, 189, 248, 0.44);
+
+  --login-cta-bg: linear-gradient(135deg, #8b5cf6 0%, #6366f1 48%, #06b6d4 100%);
+  --login-cta-shadow:
+    0 12px 28px -8px rgba(6, 182, 212, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  --login-divider: rgba(255, 255, 255, 0.12);
+  --login-geo-color: #93c5fd;
 }
 
-.login-page-bg {
-  background-color: var(--app-bg);
+.login-mesh-bg {
+  background-color: #041f1c;
   background-image: var(--login-bg);
 }
 
-.login-glass-card {
+[data-theme="liquid-glass"] .login-mesh-bg {
+  background-color: #e8ecff;
+}
+
+[data-theme="dark-glass"] .login-mesh-bg {
+  background-color: #030712;
+}
+
+/* Pola geometris bintang 8 Islami mikro yang sangat halus */
+.login-geo-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='0.9'%3E%3Crect x='24' y='24' width='48' height='48'/%3E%3Crect x='24' y='24' width='48' height='48' transform='rotate(45 48 48)'/%3E%3Ccircle cx='48' cy='48' r='10'/%3E%3Cpath d='M0 48h14M82 48h14M48 0v14M48 82v14'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 96px 96px;
+  opacity: 0.065;
+}
+
+[data-theme="liquid-glass"] .login-geo-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%234338ca' stroke-width='0.9'%3E%3Crect x='24' y='24' width='48' height='48'/%3E%3Crect x='24' y='24' width='48' height='48' transform='rotate(45 48 48)'/%3E%3Ccircle cx='48' cy='48' r='10'/%3E%3Cpath d='M0 48h14M82 48h14M48 0v14M48 82v14'/%3E%3C/g%3E%3C/svg%3E");
+  opacity: 0.075;
+}
+
+/* 4 Ambient Glowing Orbs bergerak pelan di belakang kartu kaca */
+@keyframes loginOrbDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(26px, -22px, 0) scale(1.06);
+  }
+  66% {
+    transform: translate3d(-20px, 18px, 0) scale(0.95);
+  }
+}
+
+@keyframes loginOrbPulse {
+  0%, 100% {
+    opacity: 0.82;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(-18px, -16px, 0) scale(1.1);
+  }
+}
+
+.login-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(88px);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.login-orb-a {
+  width: 520px;
+  height: 520px;
+  top: -150px;
+  left: -130px;
+  background: var(--login-orb-1);
+  animation: loginOrbDrift 19s ease-in-out infinite;
+}
+
+.login-orb-b {
+  width: 460px;
+  height: 460px;
+  top: -110px;
+  right: -120px;
+  background: var(--login-orb-2);
+  animation: loginOrbPulse 14s ease-in-out infinite;
+}
+
+.login-orb-c {
+  width: 500px;
+  height: 500px;
+  bottom: -160px;
+  right: 8%;
+  background: var(--login-orb-3);
+  animation: loginOrbDrift 22s ease-in-out infinite reverse;
+}
+
+.login-orb-d {
+  width: 380px;
+  height: 380px;
+  bottom: -80px;
+  left: 10%;
+  background: var(--login-orb-4);
+  animation: loginOrbPulse 17s ease-in-out infinite 2s;
+}
+
+.login-liquid-card {
   background: var(--login-card-bg);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  box-shadow: var(--login-shadow);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  border: 1px solid var(--login-card-border);
+  box-shadow: var(--login-card-shadow);
+  position: relative;
 }
 
-[data-theme="dark-glass"] .login-glass-card {
-  border-color: var(--login-card-border);
+.login-liquid-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.45) 0%,
+    rgba(255, 255, 255, 0.08) 38%,
+    rgba(255, 255, 255, 0) 68%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
 }
 
-.login-split-brand {
-  background: var(--login-panel-bg);
+.login-feature-tile {
+  background: var(--login-tile-bg);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid var(--login-tile-border);
+  box-shadow:
+    0 12px 30px -14px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
-.login-glass-input {
+.login-glass-pill {
+  background: var(--login-pill-bg);
+  border: 1px solid var(--login-pill-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.login-recessed-input {
   background: var(--login-input-bg);
   border: 1px solid var(--login-input-border);
-  color: var(--ink);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  color: var(--login-ink);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.14);
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
-.login-glass-input::placeholder {
-  color: var(--ink-soft);
+.login-recessed-input::placeholder {
+  color: var(--login-ink-soft);
 }
 
-.login-glass-input:focus {
+.login-recessed-input:focus {
   outline: none;
-  border-color: var(--login-input-focus);
-  box-shadow: 0 0 0 3px var(--brand-glow);
-  background: var(--surface-strong);
+  background: var(--login-input-bg-focus);
+  border-color: var(--login-input-border-focus);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.10),
+    0 0 0 3px var(--login-input-ring);
 }
 
-.login-btn-primary {
-  background: var(--login-btn-bg);
+.login-cta-btn {
+  background: var(--login-cta-bg);
   color: #ffffff;
-  box-shadow: var(--login-btn-shadow);
+  box-shadow: var(--login-cta-shadow);
   transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease;
 }
 
-.login-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.06);
+.login-cta-btn:hover:not(:disabled) {
+  filter: brightness(1.07);
   transform: translateY(-1px);
 }
 
-.login-btn-primary:active:not(:disabled) {
-  transform: translateY(0);
+.login-cta-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
 }
 
-.login-btn-primary:focus-visible {
+.login-cta-btn:focus-visible {
   outline: none;
-  box-shadow: var(--login-btn-shadow), 0 0 0 3px var(--brand-glow);
+  box-shadow: var(--login-cta-shadow), 0 0 0 3px var(--login-input-ring);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .liquid-orb {
+  .liquid-orb,
+  .login-orb {
     animation: none !important;
   }
-  .login-btn-primary,
-  .login-glass-input {
+  .login-cta-btn,
+  .login-recessed-input {
     transition: none !important;
   }
 }

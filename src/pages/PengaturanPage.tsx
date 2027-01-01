@@ -74,7 +74,12 @@ function AssetPreviewBox({
   }, [src]);
 
   const trimmed = (src || '').trim();
-  const sizeClass = slot === 'favicon' ? 'w-14 h-14' : 'w-20 h-20';
+  const isWide = slot === 'logo_login';
+  const sizeClass = isWide
+    ? 'w-full max-w-[240px] h-16'
+    : slot === 'favicon'
+      ? 'w-14 h-14'
+      : 'w-20 h-20';
 
   if (slot === 'logo_utama') {
     return (
@@ -106,7 +111,9 @@ function AssetPreviewBox({
 
   return (
     <div
-      className={`${sizeClass} rounded-2xl bg-white/95 border border-black/10 shadow-sm p-1.5 flex items-center justify-center shrink-0 overflow-hidden mx-auto sm:mx-0`}
+      className={`${sizeClass} rounded-2xl bg-white/95 border border-black/10 shadow-sm ${
+        isWide ? 'px-3 py-1' : 'p-1.5'
+      } flex items-center justify-center shrink-0 overflow-hidden mx-auto sm:mx-0`}
     >
       <img
         src={trimmed}
