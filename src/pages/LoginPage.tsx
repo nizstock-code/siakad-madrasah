@@ -23,18 +23,20 @@ import { SetupGuideModal } from '../components/ui/SetupGuideModal';
 import { ThemeSwitcher } from '../components/ui/ThemeSwitcher';
 
 /**
- * Logo horizontal penuh tanpa kotak persegi sempit.
- * Dibingkai pill kaca lebar cerah halus agar teks gelap pada /logo-manista.png
- * tetap sangat tajam dan terbaca di seluruh 3 tema.
+ * Logo horizontal transparan penuh tanpa kotak/card putih solid.
+ * Pada tema gelap (Classic Madrasah & Dark Glassmorphism), aura radial lembut
+ * dan drop-shadow halus menjaga teks gelap pada /logo-manista.png tetap tajam.
  */
-function LoginLogoLockup({
+function LoginLogoClean({
   src,
   alt,
-  sizeClass = 'w-64 sm:w-72 max-w-[280px]',
+  sizeClass = 'w-60 sm:w-64 md:w-72',
+  className = '',
 }: {
   src: string;
   alt: string;
   sizeClass?: string;
+  className?: string;
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -56,12 +58,13 @@ function LoginLogoLockup({
   }
 
   return (
-    <div className="inline-flex max-w-full items-center justify-center rounded-2xl bg-white/95 backdrop-blur-md border border-white/70 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.34)] ring-1 ring-inset ring-white/80 px-4 py-1.5">
+    <div className={`relative inline-flex max-w-full items-center justify-center ${className}`}>
+      <span className="login-logo-aura" aria-hidden="true" />
       <img
         src={trimmed}
         alt={alt}
         onError={() => setFailed(true)}
-        className={`${sizeClass} h-auto object-contain select-none`}
+        className={`login-logo-img relative z-10 ${sizeClass} h-auto object-contain select-none`}
       />
     </div>
   );
@@ -70,7 +73,7 @@ function LoginLogoLockup({
 const FEATURE_CARDS = [
   {
     title: 'Multi-Role RBAC',
-    desc: 'Hak akses otomatis untuk Admin, Pimpinan, Waka, Wali Kelas, dan Guru.',
+    desc: 'Hak akses otomatis untuk Admin, Kepala Madrasah, Waka, Wali Kelas, dan Guru.',
     icon: ShieldCheck,
   },
   {
@@ -79,7 +82,7 @@ const FEATURE_CARDS = [
     icon: ClipboardCheck,
   },
   {
-    title: 'Penilaian RDM Terpadu',
+    title: 'Penilaian Kurikulum Merdeka RDM',
     desc: 'Input nilai Sumatif Lingkup Materi & SAS siap ekspor ke format RDM.',
     icon: BookCheck,
   },
@@ -145,11 +148,11 @@ export function LoginPage() {
   };
 
   return (
-    <div className="login-mesh-bg min-h-screen w-full flex flex-col items-center justify-center px-4 py-8 sm:px-6 lg:px-10 lg:py-10 relative overflow-hidden">
-      {/* Lapisan Pola Geometris Islami Mikro */}
-      <div className="login-geo-pattern absolute inset-0 pointer-events-none" aria-hidden="true" />
+    <div className="login-mesh-bg min-h-screen w-full relative overflow-x-hidden">
+      {/* Lapisan Pola Geometris Islami super halus (opacity 5%) */}
+      <div className="login-geo-pattern fixed inset-0 pointer-events-none" aria-hidden="true" />
 
-      {/* 4 Ambient Glowing Orbs bergerak halus agar efek refraksi kaca terlihat nyata */}
+      {/* 4 Ambient Glowing Orbs bergerak halus di belakang kaca */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
         <div className="login-orb login-orb-a" />
         <div className="login-orb login-orb-b" />
@@ -164,137 +167,144 @@ export function LoginPage() {
         </div>
       )}
 
-      {/* Kontainer Utama: Mobile Single Glass Card / Desktop Split-Screen Showcase */}
-      <main className="w-full max-w-[430px] lg:max-w-[1120px] grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-center relative z-10 fade-in">
-        {/* PANEL KIRI (Desktop): Logo Horizontal Besar + Judul + 3 Kartu Fitur Mini Liquid Glass */}
-        <section className="hidden lg:flex lg:col-span-6 flex-col items-start space-y-6 pr-2">
-          <LoginLogoLockup
-            src={loginLogoUrl}
-            alt={`Logo ${namaMadrasah}`}
-            sizeClass="w-72 xl:w-[310px]"
-          />
-
-          <div
-            className="login-glass-pill inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold tabular-nums"
-            style={{ color: 'var(--login-ink)' }}
-          >
-            <CalendarRange
-              className="w-3.5 h-3.5 shrink-0"
-              style={{ color: 'var(--login-accent-gold)' }}
-              aria-hidden="true"
+      {/* Split-Screen 50:50 Penuh di Desktop, 1 Kolom Proporsional di Mobile */}
+      <main className="relative z-10 min-h-screen w-full grid grid-cols-1 lg:grid-cols-2 fade-in">
+        {/* SETENGAH KIRI (Desktop): Panel Branding & Info */}
+        <section
+          className="hidden lg:flex flex-col justify-between px-10 xl:px-16 py-10 xl:py-12 border-r"
+          style={{ borderColor: 'var(--login-split-divider)' }}
+        >
+          {/* Atas Kiri: Logo Transparan Lega */}
+          <div className="flex items-start">
+            <LoginLogoClean
+              src={loginLogoUrl}
+              alt={`Logo ${namaMadrasah}`}
+              sizeClass="w-64 xl:w-72"
+              className="-mt-4 -ml-2"
             />
-            <span>
-              TP {tahunAjaran} • Semester {semesterAktif}
-            </span>
           </div>
 
-          <div className="space-y-2.5">
-            <h1
-              className="text-3xl xl:text-[38px] font-extrabold leading-[1.15] tracking-tight"
+          {/* Tengah Kiri: Badge, Headline, Deskripsi & 3 Kartu Fitur Kaca */}
+          <div className="my-auto py-8 max-w-xl space-y-6">
+            <div
+              className="login-glass-pill inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold tabular-nums"
               style={{ color: 'var(--login-ink)' }}
             >
-              Portal Akademik Terpadu {namaMadrasah}
-            </h1>
-            <p
-              className="text-sm xl:text-[15px] leading-relaxed max-w-lg"
-              style={{ color: 'var(--login-ink-muted)' }}
-            >
-              Platform manajemen pembelajaran modern untuk memantau jadwal, jurnal mengajar,
-              presensi, dan nilai Rapor Digital Madrasah secara presisi dan real-time.
-            </p>
-            {(branding.nsm || branding.npsn) && (
-              <p
-                className="text-xs font-mono tracking-wide pt-0.5"
-                style={{ color: 'var(--login-ink-soft)' }}
-              >
-                {branding.nsm ? `NSM ${branding.nsm}` : ''}
-                {branding.nsm && branding.npsn ? ' • ' : ''}
-                {branding.npsn ? `NPSN ${branding.npsn}` : ''}
-              </p>
-            )}
-          </div>
-
-          {/* 3 Kartu Fitur Mini Liquid Glass */}
-          <div className="w-full grid grid-cols-1 gap-3 pt-1">
-            {FEATURE_CARDS.map(({ title, desc, icon: Icon }) => (
-              <div
-                key={title}
-                className="login-feature-tile rounded-2xl px-4 py-3.5 flex items-start gap-3.5"
-              >
-                <div
-                  className="w-10 h-10 rounded-xl shrink-0 flex items-center justify-center border border-white/25 bg-white/12"
-                  style={{ color: 'var(--login-accent)' }}
-                >
-                  <Icon className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <div
-                    className="text-[13.5px] font-extrabold tracking-tight"
-                    style={{ color: 'var(--login-ink)' }}
-                  >
-                    {title}
-                  </div>
-                  <p
-                    className="text-xs leading-relaxed mt-0.5"
-                    style={{ color: 'var(--login-ink-muted)' }}
-                  >
-                    {desc}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setGuideOpen(true)}
-            className="login-glass-pill px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-2.5 hover:brightness-110 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-            style={{ color: 'var(--login-ink)' }}
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                isConfigured ? 'bg-emerald-400' : 'bg-amber-300'
-              }`}
-            />
-            <span>
-              {isConfigured ? 'Terhubung ke Supabase Auth' : 'Belum Konfigurasi Supabase'}
-            </span>
-            <Database className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
-          </button>
-        </section>
-
-        {/* PANEL KANAN (Desktop) / KARTU UTAMA (Mobile): True Frosted Liquid Glass Login Card */}
-        <section className="lg:col-span-6 w-full flex flex-col items-center">
-          <div className="login-liquid-card w-full max-w-[440px] rounded-3xl lg:rounded-[32px] p-6 sm:p-8 xl:p-9">
-            {/* Logo Besar Horizontal (Mobile) */}
-            <div className="flex flex-col items-center text-center lg:hidden mb-6 space-y-3.5">
-              <LoginLogoLockup
-                src={loginLogoUrl}
-                alt={`Logo ${namaMadrasah}`}
-                sizeClass="w-64 sm:w-72 max-w-[280px]"
+              <CalendarRange
+                className="w-3.5 h-3.5 shrink-0"
+                style={{ color: 'var(--login-accent-gold)' }}
+                aria-hidden="true"
               />
-              <span
-                className="login-glass-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-semibold tabular-nums"
-                style={{ color: 'var(--login-ink)' }}
-              >
-                <CalendarRange
-                  className="w-3 h-3 shrink-0"
-                  style={{ color: 'var(--login-accent-gold)' }}
-                  aria-hidden="true"
-                />
-                <span>
-                  TP {tahunAjaran} • Semester {semesterAktif}
-                </span>
+              <span>
+                TP {tahunAjaran} • Semester {semesterAktif}
               </span>
             </div>
 
-            {/* Judul Form */}
-            <div className="text-center lg:text-left">
-              <h2
-                className="text-2xl sm:text-[28px] font-extrabold tracking-tight"
+            <div className="space-y-3">
+              <h1
+                className="text-3xl xl:text-[42px] font-extrabold leading-[1.12] tracking-tight"
                 style={{ color: 'var(--login-ink)' }}
               >
-                {mode === 'login' ? 'Login' : 'Reset Kata Sandi'}
+                Sistem Informasi Akademik Terpadu
+              </h1>
+              <p
+                className="text-sm xl:text-[15px] leading-relaxed"
+                style={{ color: 'var(--login-ink-muted)' }}
+              >
+                Kelola kegiatan belajar mengajar, jurnal presensi real-time, dan penilaian RDM{' '}
+                {namaMadrasah} dalam satu portal modern yang terintegrasi.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 pt-1">
+              {FEATURE_CARDS.map(({ title, desc, icon: Icon }) => (
+                <div
+                  key={title}
+                  className="login-feature-tile rounded-2xl px-4 py-3.5 flex items-start gap-3.5"
+                >
+                  <div
+                    className="w-10 h-10 rounded-xl shrink-0 flex items-center justify-center border border-white/25 bg-white/12"
+                    style={{ color: 'var(--login-accent)' }}
+                  >
+                    <Icon className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <div
+                      className="text-[13.5px] font-extrabold tracking-tight"
+                      style={{ color: 'var(--login-ink)' }}
+                    >
+                      {title}
+                    </div>
+                    <p
+                      className="text-xs leading-relaxed mt-0.5"
+                      style={{ color: 'var(--login-ink-muted)' }}
+                    >
+                      {desc}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Bawah Kiri: Watermark & Status Koneksi Supabase */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+            <p
+              className="text-xs font-medium tracking-wide"
+              style={{ color: 'var(--login-ink-muted)' }}
+            >
+              {loginWatermark}
+            </p>
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              className="login-glass-pill px-3.5 py-1.5 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-2 hover:brightness-110 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              style={{ color: 'var(--login-ink)' }}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isConfigured ? 'bg-emerald-400' : 'bg-amber-300'
+                }`}
+              />
+              <span>{isConfigured ? 'Supabase Aktif' : 'Belum Konfigurasi'}</span>
+              <Database className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+
+        {/* SETENGAH KANAN (Desktop) / 1 KOLOM PENUH (Mobile): Panel Form Login */}
+        <section className="flex flex-col items-center justify-center px-4 py-6 sm:px-6 lg:px-12 lg:py-10 min-h-screen lg:min-h-0">
+          {/* Header Mobile: Logo Transparan Besar + Badge TP */}
+          <div className="flex flex-col items-center text-center lg:hidden mb-5">
+            <LoginLogoClean
+              src={loginLogoUrl}
+              alt={`Logo ${namaMadrasah}`}
+              sizeClass="w-60 sm:w-64"
+              className="-mt-4"
+            />
+            <span
+              className="login-glass-pill -mt-1 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-semibold tabular-nums"
+              style={{ color: 'var(--login-ink)' }}
+            >
+              <CalendarRange
+                className="w-3 h-3 shrink-0"
+                style={{ color: 'var(--login-accent-gold)' }}
+                aria-hidden="true"
+              />
+              <span>
+                TP {tahunAjaran} • Semester {semesterAktif}
+              </span>
+            </span>
+          </div>
+
+          {/* Kartu Login Liquid Glass */}
+          <div className="login-liquid-card w-full max-w-md rounded-3xl p-6 sm:p-8 ring-1 ring-inset ring-white/25">
+            <div className="text-center lg:text-left">
+              <h2
+                className="text-2xl sm:text-[26px] font-extrabold tracking-tight"
+                style={{ color: 'var(--login-ink)' }}
+              >
+                {mode === 'login' ? 'Masuk ke Akun' : 'Reset Kata Sandi'}
               </h2>
               <p
                 className="text-[13px] sm:text-sm mt-1.5 leading-relaxed"
@@ -525,12 +535,25 @@ export function LoginPage() {
             )}
           </div>
 
-          {/* Watermark elegan di bawah kartu */}
-          <footer
-            className="mt-5 text-center text-[12px] font-medium tracking-wide"
-            style={{ color: 'var(--login-ink-muted)' }}
-          >
-            {loginWatermark}
+          {/* Watermark Mobile di bawah kartu */}
+          <footer className="lg:hidden mt-5 flex flex-col items-center gap-2 text-center">
+            <p
+              className="text-[11.5px] font-medium tracking-wide"
+              style={{ color: 'var(--login-ink-muted)' }}
+            >
+              {loginWatermark}
+            </p>
+            {!isConfigured && (
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                className="login-glass-pill px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                style={{ color: 'var(--login-ink)' }}
+              >
+                <Database className="w-3 h-3" aria-hidden="true" />
+                <span>Panduan Koneksi Supabase</span>
+              </button>
+            )}
           </footer>
         </section>
       </main>

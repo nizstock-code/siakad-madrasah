@@ -111,9 +111,17 @@ function AssetPreviewBox({
 
   return (
     <div
-      className={`${sizeClass} rounded-2xl bg-white/95 border border-black/10 shadow-sm ${
-        isWide ? 'px-3 py-1' : 'p-1.5'
+      className={`${sizeClass} rounded-2xl border shadow-sm ${
+        isWide ? 'px-3 py-1' : 'p-1.5 bg-white/95 border-black/10'
       } flex items-center justify-center shrink-0 overflow-hidden mx-auto sm:mx-0`}
+      style={
+        isWide
+          ? {
+              background: 'var(--surface-strong)',
+              borderColor: 'var(--surface-border)',
+            }
+          : undefined
+      }
     >
       <img
         src={trimmed}
